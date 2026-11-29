@@ -4,7 +4,7 @@
   <img src="docs/icon.png" alt="Ikon Potreta" width="128">
 </p>
 
-Aplikasi Android untuk membubuhkan stempel waktu, tanggal, alamat, dan kode foto ke atas foto, mirip aplikasi kamera dengan cap lokasi dan jam.
+Aplikasi Android untuk menambahkan stempel waktu, tanggal, dan alamat.
 
 ## Fitur
 
@@ -52,7 +52,7 @@ Dirilis di bawah lisensi MIT. Lihat [LICENSE](LICENSE).
 
 ## English
 
-An Android app that stamps time, date, address, and a photo code onto photos, like a camera app with a location and time stamp.
+An Android app for adding time, date, and address stamps.
 
 ## Features
 

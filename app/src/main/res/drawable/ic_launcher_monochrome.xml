@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Camera silhouette with lens hole and a separator ring around the badge -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M36,36 L72,36 A6,6 0 0 1 78,42 L78,66 A6,6 0 0 1 72,72 L36,72 A6,6 0 0 1 30,66 L30,42 A6,6 0 0 1 36,36 Z M54,45 A9,9 0 1 0 54,63 A9,9 0 1 0 54,45 Z M71,56.5 A9.5,9.5 0 1 0 71,75.5 A9.5,9.5 0 1 0 71,56.5 Z" />
+
+    <!-- Viewfinder bump -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M46,37 L46,33 A2,2 0 0 1 48,31 L60,31 A2,2 0 0 1 62,33 L62,37 Z" />
+
+    <!-- Clock badge disc with hands as holes -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M71,58.4 A7.6,7.6 0 1 0 71,73.6 A7.6,7.6 0 1 0 71,58.4 Z M70.2,61 L71.8,61 L71.8,66 L70.2,66 Z M71,65.2 L75,65.2 L75,66.8 L71,66.8 Z" />
+</vector>

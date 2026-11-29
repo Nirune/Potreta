@@ -1,0 +1,940 @@
+package com.nirune.potreta.presentation.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Divider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
+import com.nirune.potreta.R
+import com.nirune.potreta.presentation.viewmodel.StampTimeSource
+import com.nirune.potreta.presentation.viewmodel.StampViewModel
+import com.nirune.potreta.stamp.PhotoMeta
+import kotlinx.coroutines.delay
+import java.util.Calendar
+import java.util.TimeZone
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
+    val context = LocalContext.current
+    val snackbarHost = remember { SnackbarHostState() }
+    var showAddressSheet by remember { mutableStateOf(false) }
+    var showTimeSheet by remember { mutableStateOf(false) }
+
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> viewModel.onPicked(uris) }
+
+    val permissionRequest = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
+
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> viewModel.onLiveLocationPermissionResult(granted) }
+
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_MEDIA_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION))
+        }
+    }
+
+    LaunchedEffect(viewModel.useLiveLocation) {
+        if (viewModel.useLiveLocation &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    LaunchedEffect(viewModel.showAddress, viewModel.manualAddress) {
+        delay(300)
+        viewModel.refreshPreview()
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            delay(60_000L - (now % 60_000L))
+            viewModel.tickClock()
+        }
+    }
+
+    LaunchedEffect(viewModel.lastSavedUri) {
+        val uri = viewModel.lastSavedUri ?: return@LaunchedEffect
+        val result = snackbarHost.showSnackbar(
+            message = "Tersimpan di Pictures/Potreta",
+            actionLabel = "Buka"
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "image/jpeg")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                )
+            }
+        }
+        viewModel.consumeSavedUri()
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                )
+            )
+        },
+        bottomBar = { StampelBottomBar(selected = "gallery", onSelectCamera = onOpenCamera) },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+            PreviewArea(
+                viewModel = viewModel,
+                onPick = { picker.launch(arrayOf("image/*")) },
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)
+            )
+            ControlPanel(
+                viewModel = viewModel,
+                onEditAddress = { showAddressSheet = true },
+                onEditTime = {
+                    viewModel.onTimeSheetOpened()
+                    showTimeSheet = true
+                }
+            )
+        }
+    }
+
+    if (showAddressSheet) {
+        AddressSheet(
+            showAddress = viewModel.showAddress,
+            useLiveLocation = viewModel.useLiveLocation,
+            manualAddress = viewModel.manualAddress,
+            onShowAddressChanged = viewModel::onShowAddressChanged,
+            onUseLiveLocationChanged = viewModel::onUseLiveLocation,
+            onManualAddressChanged = viewModel::onManualAddressChanged,
+            onDismiss = { showAddressSheet = false }
+        )
+    }
+
+    if (showTimeSheet) {
+        TimeSheet(
+            source = viewModel.timeSource,
+            manualTime = viewModel.manualTime,
+            onSourceChange = viewModel::onTimeSourceChanged,
+            onManualTimeChange = viewModel::onManualTimeChanged,
+            onDismiss = { showTimeSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun PreviewArea(
+    viewModel: StampViewModel,
+    onPick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val preview = viewModel.preview
+    Column(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(enabled = preview == null) { onPick() },
+            contentAlignment = Alignment.Center
+        ) {
+            if (preview != null) {
+                Image(
+                    bitmap = preview,
+                    contentDescription = "Preview hasil stempel",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+                TextButton(
+                    onClick = onPick,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                ) {
+                    Text(text = "Ganti", color = MaterialTheme.colorScheme.primary)
+                }
+            } else if (viewModel.selectedCount > 0) {
+                CircularProgressIndicator(modifier = Modifier.size(36.dp))
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Image(
+                        imageVector = galleryIcon(),
+                        contentDescription = null,
+                        modifier = Modifier.size(72.dp),
+                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                    Text(
+                        text = "Ketuk untuk pilih foto",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        if (viewModel.selectedCount > 1) {
+            ThumbnailStrip(viewModel = viewModel)
+        }
+    }
+}
+
+@Composable
+private fun ThumbnailStrip(viewModel: StampViewModel) {
+    val version = viewModel.thumbnailVersion
+    Row(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "${viewModel.previewIndex + 1}/${viewModel.selectedCount}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 4.dp)
+        )
+        repeat(viewModel.selectedCount) { index ->
+            val thumb = if (version >= 0) viewModel.thumbnailAt(index) else null
+            val selected = index == viewModel.previewIndex
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .border(
+                        width = if (selected) 2.dp else 0.dp,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .clickable { viewModel.selectPreview(index) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (thumb != null) {
+                    Image(
+                        bitmap = thumb,
+                        contentDescription = "Foto ${index + 1}",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun addressCardValue(viewModel: StampViewModel): String =
+    when {
+        !viewModel.showAddress -> "Mati"
+        viewModel.useLiveLocation && viewModel.liveAddress != null -> "Lokasi sekarang"
+        viewModel.useLiveLocation -> "Lokasi sekarang"
+        viewModel.manualAddress.isNotBlank() -> "Manual"
+        else -> "Dari foto"
+    }
+
+@Composable
+private fun SettingsCard(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    drawableRes: Int,
+    enabled: Boolean
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (enabled) MaterialTheme.colorScheme.surface
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            )
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(id = drawableRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun ControlPanel(
+    viewModel: StampViewModel,
+    onEditAddress: () -> Unit,
+    onEditTime: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SettingsCard(
+                modifier = Modifier.weight(1f),
+                label = "Alamat",
+                value = addressCardValue(viewModel),
+                onClick = onEditAddress,
+                drawableRes = R.drawable.ic_location,
+                enabled = !viewModel.isSaving
+            )
+            SettingsCard(
+                modifier = Modifier.weight(1f),
+                label = "Waktu",
+                value = when (viewModel.timeSource) {
+                    StampTimeSource.PHOTO -> "Dari foto"
+                    StampTimeSource.NOW -> "Sekarang"
+                    StampTimeSource.MANUAL -> if (viewModel.manualTime > 0L) {
+                        PhotoMeta.shortDateTimeText(viewModel.manualTime)
+                    } else {
+                        "Manual"
+                    }
+                },
+                onClick = onEditTime,
+                drawableRes = R.drawable.ic_date,
+                enabled = !viewModel.isSaving
+            )
+        }
+
+        val addressNotFromPhoto = viewModel.showAddress &&
+            (viewModel.useLiveLocation || viewModel.manualAddress.isNotBlank())
+        val timeNotFromPhoto = viewModel.timeSource != StampTimeSource.PHOTO
+        val helperText = when {
+            addressNotFromPhoto && timeNotFromPhoto ->
+                "Waktu dan alamat stempel bukan dari foto"
+            addressNotFromPhoto -> "Alamat stempel bukan lokasi foto diambil"
+            timeNotFromPhoto -> "Waktu stempel bukan waktu foto diambil"
+            else -> null
+        }
+        helperText?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        viewModel.liveStatus?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
+        if (viewModel.showAddress &&
+            viewModel.addressUnavailable &&
+            viewModel.manualAddress.isBlank()
+        ) {
+            Text(
+                text = stringResource(R.string.no_auto_address),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        viewModel.status?.let { message ->
+            Text(text = message, style = MaterialTheme.typography.bodySmall)
+        }
+
+        val progress = viewModel.progress
+        Button(
+            onClick = viewModel::save,
+            enabled = viewModel.selectedCount > 0 && !viewModel.isSaving,
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text(
+                text = when {
+                    progress != null -> "Menyimpan ${progress.done}/${progress.total}"
+                    viewModel.isSaving -> stringResource(R.string.saving)
+                    else -> stringResource(R.string.save)
+                }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddressSheet(
+    showAddress: Boolean,
+    useLiveLocation: Boolean,
+    manualAddress: String,
+    onShowAddressChanged: (Boolean) -> Unit,
+    onUseLiveLocationChanged: (Boolean) -> Unit,
+    onManualAddressChanged: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var addressSource by remember {
+        mutableStateOf(
+            when {
+                useLiveLocation -> "live"
+                manualAddress.isNotBlank() -> "manual"
+                else -> "photo"
+            }
+        )
+    }
+    var manualDraft by remember { mutableStateOf(manualAddress) }
+
+    // Keep draft in sync with VM value when sheet re-opens, but never overwrite
+    // user's in-sheet edits when source changes away from Manual.
+    LaunchedEffect(manualAddress) {
+        if (addressSource != "manual") manualDraft = manualAddress
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Alamat",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Switch(
+                    checked = showAddress,
+                    onCheckedChange = { onShowAddressChanged(it) },
+                    enabled = true
+                )
+                Text(
+                    text = "Tampilkan alamat",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Divider()
+
+            AddressOptionRow(
+                label = "Dari GPS foto",
+                helper = "Koordinat dari data foto",
+                selected = addressSource == "photo",
+                enabled = showAddress,
+                onClick = {
+                    addressSource = "photo"
+                    onUseLiveLocationChanged(false)
+                    onManualAddressChanged("")
+                }
+            )
+            AddressOptionRow(
+                label = "Lokasi saat ini",
+                helper = "Lokasi HP sekarang, bukan lokasi foto diambil",
+                selected = addressSource == "live",
+                enabled = showAddress,
+                onClick = {
+                    addressSource = "live"
+                    onUseLiveLocationChanged(true)
+                }
+            )
+            AddressOptionRow(
+                label = "Manual",
+                helper = "Isi alamat sendiri",
+                selected = addressSource == "manual",
+                enabled = showAddress,
+                onClick = { addressSource = "manual" }
+            )
+            if (addressSource == "manual") {
+                OutlinedTextField(
+                    value = manualDraft,
+                    onValueChange = {
+                        manualDraft = it
+                        onManualAddressChanged(it)
+                    },
+                    label = { Text("Alamat") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 1,
+                    maxLines = 3
+                )
+            }
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Selesai")
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddressOptionRow(
+    label: String,
+    helper: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled
+        )
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+            Text(
+                text = helper,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeSheet(
+    source: StampTimeSource,
+    manualTime: Long,
+    onSourceChange: (StampTimeSource) -> Unit,
+    onManualTimeChange: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = "Sumber waktu stempel",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            TimeOptionRow(
+                label = "Waktu foto",
+                selected = source == StampTimeSource.PHOTO,
+                onClick = { onSourceChange(StampTimeSource.PHOTO) }
+            )
+            TimeOptionRow(
+                label = "Sekarang",
+                selected = source == StampTimeSource.NOW,
+                onClick = { onSourceChange(StampTimeSource.NOW) }
+            )
+            TimeOptionRow(
+                label = "Manual",
+                selected = source == StampTimeSource.MANUAL,
+                onClick = { onSourceChange(StampTimeSource.MANUAL) }
+            )
+            if (source == StampTimeSource.MANUAL) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    TimeValueRow(
+                        label = "Tanggal",
+                        value = PhotoMeta.dateText(manualTime),
+                        onClick = { showDatePicker = true }
+                    )
+                    TimeValueRow(
+                        label = "Jam",
+                        value = PhotoMeta.timeText(manualTime),
+                        onClick = { showTimePicker = true }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val initialUtc = remember(manualTime) { localDateAsUtcMidnight(manualTime) }
+        val dateState = rememberDatePickerState(initialSelectedDateMillis = initialUtc)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dateState.selectedDateMillis?.let { selected ->
+                        onManualTimeChange(mergeLocalDate(manualTime, selected))
+                    }
+                    showDatePicker = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Batal")
+                }
+            }
+        ) {
+            DatePicker(state = dateState)
+        }
+    }
+
+    if (showTimePicker) {
+        val initial = remember(manualTime) {
+            Calendar.getInstance().apply { timeInMillis = manualTime }
+        }
+        val timeState = rememberTimePickerState(
+            initialHour = initial.get(Calendar.HOUR_OF_DAY),
+            initialMinute = initial.get(Calendar.MINUTE),
+            is24Hour = true
+        )
+        Dialog(onDismissRequest = { showTimePicker = false }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Jam stempel",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    TimePicker(state = timeState)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { showTimePicker = false }) {
+                            Text("Batal")
+                        }
+                        TextButton(onClick = {
+                            val calendar = Calendar.getInstance().apply {
+                                timeInMillis = manualTime
+                            }
+                            calendar.set(Calendar.HOUR_OF_DAY, timeState.hour)
+                            calendar.set(Calendar.MINUTE, timeState.minute)
+                            calendar.set(Calendar.SECOND, 0)
+                            calendar.set(Calendar.MILLISECOND, 0)
+                            onManualTimeChange(calendar.timeInMillis)
+                            showTimePicker = false
+                        }) {
+                            Text("OK")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun TimeValueRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+private fun localDateAsUtcMidnight(localMillis: Long): Long {
+    val local = Calendar.getInstance().apply { timeInMillis = localMillis }
+    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(
+            local.get(Calendar.YEAR),
+            local.get(Calendar.MONTH),
+            local.get(Calendar.DAY_OF_MONTH)
+        )
+    }.timeInMillis
+}
+
+private fun mergeLocalDate(localMillis: Long, utcDateMillis: Long): Long {
+    val local = Calendar.getInstance().apply { timeInMillis = localMillis }
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        timeInMillis = utcDateMillis
+    }
+    local.set(Calendar.YEAR, utc.get(Calendar.YEAR))
+    local.set(Calendar.MONTH, utc.get(Calendar.MONTH))
+    local.set(Calendar.DAY_OF_MONTH, utc.get(Calendar.DAY_OF_MONTH))
+    return local.timeInMillis
+}
+
+@Composable
+fun StampelBottomBar(selected: String, onSelectGallery: () -> Unit = {}, onSelectCamera: () -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        NavigationBarItem(
+            selected = selected == "gallery",
+            onClick = onSelectGallery,
+            icon = { Image(imageVector = galleryIcon(), contentDescription = null) },
+            label = { Text("Galeri") },
+            colors = navigationColors()
+        )
+        NavigationBarItem(
+            selected = selected == "camera",
+            onClick = onSelectCamera,
+            icon = { CameraIcon(active = selected == "camera") },
+            label = { Text("Kamera") },
+            colors = navigationColors()
+        )
+    }
+}
+
+@Composable
+private fun navigationColors() = NavigationBarItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+    selectedTextColor = MaterialTheme.colorScheme.tertiary,
+    indicatorColor = MaterialTheme.colorScheme.primary,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
+@Composable
+private fun CameraIcon(active: Boolean) {
+    val tint = if (active) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Box(
+        modifier = Modifier
+            .width(24.dp)
+            .aspectRatio(1.4f)
+            .border(
+                width = 2.dp,
+                color = tint,
+                shape = RoundedCornerShape(4.dp)
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(tint)
+        )
+    }
+}
+private fun galleryIcon(): androidx.compose.ui.graphics.vector.ImageVector {
+    val color = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color(0xFF44474E))
+    return androidx.compose.ui.graphics.vector.ImageVector.Builder(
+        name = "Gallery",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser()
+                .parsePathString("M4,4 L20,4 A2,2 0 0,1 22,6 L22,18 A2,2 0 0,1 20,20 L4,20 A2,2 0 0,1 2,18 L2,6 A2,2 0 0,1 4,4 z")
+                .toNodes(),
+            stroke = color,
+            strokeLineWidth = 1.6f,
+            fill = null
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser()
+                .parsePathString("M8,9 m-1.4,0 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0")
+                .toNodes(),
+            stroke = color,
+            strokeLineWidth = 1.4f,
+            fill = null
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser()
+                .parsePathString("M3,16 L8,11 L12,15 L15,12 L21,18")
+                .toNodes(),
+            stroke = color,
+            strokeLineWidth = 1.6f,
+            fill = null
+        )
+    }.build()
+}

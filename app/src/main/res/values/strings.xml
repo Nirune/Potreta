@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Potreta</string>
+    <string name="pick_photo">Pilih Foto</string>
+    <string name="open_camera">Kamera</string>
+    <string name="show_address">Tampilkan alamat</string>
+    <string name="use_current_location">Pakai lokasi saat ini</string>
+    <string name="manual_address_hint">Alamat manual (opsional)</string>
+    <string name="manual_address_helper">Kosongkan untuk pakai alamat otomatis dari GPS foto</string>
+    <string name="save">Simpan</string>
+    <string name="saving">Menyimpan&#823;</string>
+    <string name="preview_empty">Belum ada foto dipilih</string>
+    <string name="no_auto_address">Alamat otomatis tidak tersedia. Isi alamat manual.</string>
+</resources>

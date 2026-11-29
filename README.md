@@ -1,5 +1,9 @@
 # Potreta
 
+<p align="center">
+  <img src="docs/icon.png" alt="Ikon Potreta" width="128">
+</p>
+
 Aplikasi Android untuk membubuhkan stempel waktu, tanggal, alamat, dan kode foto ke atas foto, mirip aplikasi kamera dengan cap lokasi dan jam.
 
 ## Fitur

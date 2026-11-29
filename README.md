@@ -50,11 +50,7 @@ Dirilis di bawah lisensi MIT. Lihat [LICENSE](LICENSE).
 
 ---
 
-# Potreta
-
-<p align="center">
-  <img src="docs/icon.png" alt="Potreta icon" width="128">
-</p>
+## English
 
 An Android app that stamps time, date, address, and a photo code onto photos, like a camera app with a location and time stamp.
 

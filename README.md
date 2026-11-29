@@ -9,7 +9,7 @@ Aplikasi Android untuk membubuhkan stempel waktu, tanggal, alamat, dan kode foto
 - **Stempel**: waktu, tanggal, alamat, dan kode foto (hash isi file).
 - **Penyimpanan**: hasil disimpan ke `Pictures/Potreta` lewat MediaStore. File asli tidak diubah.
 - **EXIF**: `DateTimeOriginal` tetap waktu asli foto. Opsi menyimpan koordinat di EXIF saat memotret.
-- **Privasi**: tanpa internet, iklan, analytics, atau cloud. GPS hanya dipakai lokal untuk stempel.
+- **Privasi**: tanpa iklan, analytics, akun, atau cloud. Foto dan stempel tidak pernah diunggah. Alamat otomatis butuh jaringan: koordinat dikirim ke Geocoder bawaan Android (di banyak perangkat lewat jaringan) dan, di mode galeri, ke Nominatim OpenStreetMap lewat HTTPS sebagai cadangan. Izin INTERNET hanya dipakai untuk itu. Alamat manual tidak mengirim apa pun. Kalau alamat otomatis gagal, mode kamera memakai koordinat teks dan mode galeri meminta alamat manual.
 
 ## Teknologi
 

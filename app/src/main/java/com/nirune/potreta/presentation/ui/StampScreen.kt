@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -63,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,8 +92,8 @@ import java.util.TimeZone
 fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     val context = LocalContext.current
     val snackbarHost = remember { SnackbarHostState() }
-    var showAddressSheet by remember { mutableStateOf(false) }
-    var showTimeSheet by remember { mutableStateOf(false) }
+    var showAddressSheet by rememberSaveable { mutableStateOf(false) }
+    var showTimeSheet by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -182,7 +184,6 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
                 viewModel = viewModel,
                 onEditAddress = { showAddressSheet = true },
                 onEditTime = {
-                    viewModel.onTimeSheetOpened()
                     showTimeSheet = true
                 }
             )
@@ -192,11 +193,15 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     if (showAddressSheet) {
         AddressSheet(
             showAddress = viewModel.showAddress,
-            useLiveLocation = viewModel.useLiveLocation,
-            manualAddress = viewModel.manualAddress,
+            manualAddress = viewModel.effectiveManualAddress,
+            hasManualOverride = viewModel.currentAddressOverride != null,
+            canApplyToAll = viewModel.selectedCount > 1,
+            initialSource = viewModel.addressSourceMode,
             onShowAddressChanged = viewModel::onShowAddressChanged,
-            onUseLiveLocationChanged = viewModel::onUseLiveLocation,
-            onManualAddressChanged = viewModel::onManualAddressChanged,
+            onConfirm = { source, text, applyToAll ->
+                viewModel.onAddressSheetConfirm(source, text, applyToAll)
+                showAddressSheet = false
+            },
             onDismiss = { showAddressSheet = false }
         )
     }
@@ -204,9 +209,13 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     if (showTimeSheet) {
         TimeSheet(
             source = viewModel.timeSource,
-            manualTime = viewModel.manualTime,
-            onSourceChange = viewModel::onTimeSourceChanged,
-            onManualTimeChange = viewModel::onManualTimeChanged,
+            manualTime = viewModel.effectiveManualTime,
+            hasOverride = viewModel.currentTimeOverride != null,
+            canApplyToAll = viewModel.selectedCount > 1,
+            onConfirm = { source, millis, applyToAll ->
+                viewModel.onTimeSheetConfirm(source, millis, applyToAll)
+                showTimeSheet = false
+            },
             onDismiss = { showTimeSheet = false }
         )
     }
@@ -326,9 +335,8 @@ private fun ThumbnailStrip(viewModel: StampViewModel) {
 private fun addressCardValue(viewModel: StampViewModel): String =
     when {
         !viewModel.showAddress -> "Mati"
-        viewModel.useLiveLocation && viewModel.liveAddress != null -> "Lokasi sekarang"
+        viewModel.effectiveManualAddress.isNotBlank() -> "Manual"
         viewModel.useLiveLocation -> "Lokasi sekarang"
-        viewModel.manualAddress.isNotBlank() -> "Manual"
         else -> "Dari foto"
     }
 
@@ -413,11 +421,9 @@ private fun ControlPanel(
                 value = when (viewModel.timeSource) {
                     StampTimeSource.PHOTO -> "Dari foto"
                     StampTimeSource.NOW -> "Sekarang"
-                    StampTimeSource.MANUAL -> if (viewModel.manualTime > 0L) {
-                        PhotoMeta.shortDateTimeText(viewModel.manualTime)
-                    } else {
-                        "Manual"
-                    }
+                    StampTimeSource.MANUAL -> PhotoMeta.shortDateTimeText(
+                        viewModel.effectiveManualTime
+                    )
                 },
                 onClick = onEditTime,
                 drawableRes = R.drawable.ic_date,
@@ -426,7 +432,7 @@ private fun ControlPanel(
         }
 
         val addressNotFromPhoto = viewModel.showAddress &&
-            (viewModel.useLiveLocation || viewModel.manualAddress.isNotBlank())
+            (viewModel.useLiveLocation || viewModel.effectiveManualAddress.isNotBlank())
         val timeNotFromPhoto = viewModel.timeSource != StampTimeSource.PHOTO
         val helperText = when {
             addressNotFromPhoto && timeNotFromPhoto ->
@@ -451,7 +457,7 @@ private fun ControlPanel(
         }
         if (viewModel.showAddress &&
             viewModel.addressUnavailable &&
-            viewModel.manualAddress.isBlank()
+            viewModel.effectiveManualAddress.isBlank()
         ) {
             Text(
                 text = stringResource(R.string.no_auto_address),
@@ -485,29 +491,17 @@ private fun ControlPanel(
 @Composable
 private fun AddressSheet(
     showAddress: Boolean,
-    useLiveLocation: Boolean,
     manualAddress: String,
+    hasManualOverride: Boolean,
+    canApplyToAll: Boolean,
+    initialSource: String,
     onShowAddressChanged: (Boolean) -> Unit,
-    onUseLiveLocationChanged: (Boolean) -> Unit,
-    onManualAddressChanged: (String) -> Unit,
+    onConfirm: (source: String, manualText: String, applyToAll: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var addressSource by remember {
-        mutableStateOf(
-            when {
-                useLiveLocation -> "live"
-                manualAddress.isNotBlank() -> "manual"
-                else -> "photo"
-            }
-        )
-    }
-    var manualDraft by remember { mutableStateOf(manualAddress) }
-
-    // Keep draft in sync with VM value when sheet re-opens, but never overwrite
-    // user's in-sheet edits when source changes away from Manual.
-    LaunchedEffect(manualAddress) {
-        if (addressSource != "manual") manualDraft = manualAddress
-    }
+    var addressSource by rememberSaveable { mutableStateOf(initialSource) }
+    var manualDraft by rememberSaveable { mutableStateOf(manualAddress) }
+    var applyAll by rememberSaveable { mutableStateOf(!hasManualOverride) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -550,21 +544,14 @@ private fun AddressSheet(
                 helper = "Koordinat dari data foto",
                 selected = addressSource == "photo",
                 enabled = showAddress,
-                onClick = {
-                    addressSource = "photo"
-                    onUseLiveLocationChanged(false)
-                    onManualAddressChanged("")
-                }
+                onClick = { addressSource = "photo" }
             )
             AddressOptionRow(
                 label = "Lokasi saat ini",
                 helper = "Lokasi HP sekarang, bukan lokasi foto diambil",
                 selected = addressSource == "live",
                 enabled = showAddress,
-                onClick = {
-                    addressSource = "live"
-                    onUseLiveLocationChanged(true)
-                }
+                onClick = { addressSource = "live" }
             )
             AddressOptionRow(
                 label = "Manual",
@@ -576,18 +563,38 @@ private fun AddressSheet(
             if (addressSource == "manual") {
                 OutlinedTextField(
                     value = manualDraft,
-                    onValueChange = {
-                        manualDraft = it
-                        onManualAddressChanged(it)
-                    },
+                    onValueChange = { manualDraft = it },
                     label = { Text("Alamat") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 1,
                     maxLines = 3
                 )
+                if (canApplyToAll) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = applyAll,
+                            onCheckedChange = { applyAll = it },
+                            enabled = showAddress
+                        )
+                        Text(
+                            text = "Terapkan ke semua foto",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
             }
             Button(
-                onClick = onDismiss,
+                onClick = {
+                    onConfirm(
+                        addressSource,
+                        manualDraft,
+                        if (canApplyToAll) applyAll else true
+                    )
+                },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
@@ -641,12 +648,17 @@ private fun AddressOptionRow(
 private fun TimeSheet(
     source: StampTimeSource,
     manualTime: Long,
-    onSourceChange: (StampTimeSource) -> Unit,
-    onManualTimeChange: (Long) -> Unit,
+    hasOverride: Boolean,
+    canApplyToAll: Boolean,
+    onConfirm: (StampTimeSource, Long, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var draftSource by rememberSaveable { mutableStateOf(source.name) }
+    var draftTime by rememberSaveable { mutableStateOf(manualTime) }
+    var applyAll by rememberSaveable { mutableStateOf(!hasOverride) }
+    val selectedSource = StampTimeSource.valueOf(draftSource)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -669,20 +681,20 @@ private fun TimeSheet(
             )
             TimeOptionRow(
                 label = "Waktu foto",
-                selected = source == StampTimeSource.PHOTO,
-                onClick = { onSourceChange(StampTimeSource.PHOTO) }
+                selected = selectedSource == StampTimeSource.PHOTO,
+                onClick = { draftSource = StampTimeSource.PHOTO.name }
             )
             TimeOptionRow(
                 label = "Sekarang",
-                selected = source == StampTimeSource.NOW,
-                onClick = { onSourceChange(StampTimeSource.NOW) }
+                selected = selectedSource == StampTimeSource.NOW,
+                onClick = { draftSource = StampTimeSource.NOW.name }
             )
             TimeOptionRow(
                 label = "Manual",
-                selected = source == StampTimeSource.MANUAL,
-                onClick = { onSourceChange(StampTimeSource.MANUAL) }
+                selected = selectedSource == StampTimeSource.MANUAL,
+                onClick = { draftSource = StampTimeSource.MANUAL.name }
             )
-            if (source == StampTimeSource.MANUAL) {
+            if (selectedSource == StampTimeSource.MANUAL) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -691,28 +703,56 @@ private fun TimeSheet(
                 ) {
                     TimeValueRow(
                         label = "Tanggal",
-                        value = PhotoMeta.dateText(manualTime),
+                        value = PhotoMeta.dateText(draftTime),
                         onClick = { showDatePicker = true }
                     )
                     TimeValueRow(
                         label = "Jam",
-                        value = PhotoMeta.timeText(manualTime),
+                        value = PhotoMeta.timeText(draftTime),
                         onClick = { showTimePicker = true }
                     )
                 }
+                if (canApplyToAll) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = applyAll,
+                            onCheckedChange = { applyAll = it }
+                        )
+                        Text(
+                            text = "Terapkan ke semua foto",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+            Button(
+                onClick = { onConfirm(selectedSource, draftTime, applyAll) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .height(56.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Selesai")
             }
         }
     }
 
     if (showDatePicker) {
-        val initialUtc = remember(manualTime) { localDateAsUtcMidnight(manualTime) }
+        val initialUtc = remember(draftTime) { localDateAsUtcMidnight(draftTime) }
         val dateState = rememberDatePickerState(initialSelectedDateMillis = initialUtc)
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
                     dateState.selectedDateMillis?.let { selected ->
-                        onManualTimeChange(mergeLocalDate(manualTime, selected))
+                        draftTime = mergeLocalDate(draftTime, selected)
                     }
                     showDatePicker = false
                 }) {
@@ -730,8 +770,8 @@ private fun TimeSheet(
     }
 
     if (showTimePicker) {
-        val initial = remember(manualTime) {
-            Calendar.getInstance().apply { timeInMillis = manualTime }
+        val initial = remember(draftTime) {
+            Calendar.getInstance().apply { timeInMillis = draftTime }
         }
         val timeState = rememberTimePickerState(
             initialHour = initial.get(Calendar.HOUR_OF_DAY),
@@ -764,13 +804,13 @@ private fun TimeSheet(
                         }
                         TextButton(onClick = {
                             val calendar = Calendar.getInstance().apply {
-                                timeInMillis = manualTime
+                                timeInMillis = draftTime
                             }
                             calendar.set(Calendar.HOUR_OF_DAY, timeState.hour)
                             calendar.set(Calendar.MINUTE, timeState.minute)
                             calendar.set(Calendar.SECOND, 0)
                             calendar.set(Calendar.MILLISECOND, 0)
-                            onManualTimeChange(calendar.timeInMillis)
+                            draftTime = calendar.timeInMillis
                             showTimePicker = false
                         }) {
                             Text("OK")

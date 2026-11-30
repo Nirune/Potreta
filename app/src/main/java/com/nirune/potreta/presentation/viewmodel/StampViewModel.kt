@@ -58,6 +58,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var previewIndex by mutableStateOf(0)
         private set
+    var previewUri by mutableStateOf<Uri?>(null)
+        private set
     var lastSavedUri by mutableStateOf<Uri?>(null)
         private set
     var timeSource by mutableStateOf(StampTimeSource.PHOTO)
@@ -66,6 +68,33 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var clockMillis by mutableStateOf(System.currentTimeMillis())
         private set
+
+    private var timeOverrides by mutableStateOf<Map<Uri, Long>>(emptyMap())
+    private var addressOverrides by mutableStateOf<Map<Uri, String>>(emptyMap())
+
+    val currentTimeOverride: Long? get() = previewUri?.let { timeOverrides[it] }
+    val currentAddressOverride: String? get() = previewUri?.let { addressOverrides[it] }
+
+    val effectiveManualTime: Long
+        get() {
+            val base = if (timeSource == StampTimeSource.MANUAL) {
+                currentTimeOverride ?: manualTime
+            } else {
+                manualTime
+            }
+            if (base > 0L) return base
+            return prepared?.takenAt ?: System.currentTimeMillis()
+        }
+
+    val effectiveManualAddress: String
+        get() = currentAddressOverride ?: manualAddress
+
+    val addressSourceMode: String
+        get() = when {
+            useLiveLocation -> "live"
+            effectiveManualAddress.isNotBlank() -> "manual"
+            else -> "photo"
+        }
 
     private var liveJob: Job? = null
 
@@ -82,9 +111,13 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         if (uris.isEmpty()) return
         val context = getApplication<Application>()
         uris.forEach { PhotoUris.persistReadPermission(context, it) }
+        val keep = uris.toSet()
+        timeOverrides = timeOverrides.filterKeys { it in keep }
+        addressOverrides = addressOverrides.filterKeys { it in keep }
         selected = uris
         selectedCount = uris.size
         previewIndex = 0
+        previewUri = uris.first()
         thumbnails.clear()
         thumbnailVersion++
         status = null
@@ -98,6 +131,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     fun selectPreview(index: Int) {
         if (index == previewIndex || index !in selected.indices || isSaving) return
         previewIndex = index
+        previewUri = selected[index]
         viewModelScope.launch { loadPreview(selected[index]) }
     }
 
@@ -147,6 +181,51 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     fun onManualTimeChanged(millis: Long) {
         manualTime = millis
         if (timeSource == StampTimeSource.MANUAL) refreshPreview()
+    }
+
+    fun onTimeSheetConfirm(source: StampTimeSource, millis: Long, applyToAll: Boolean) {
+        timeSource = source
+        if (source == StampTimeSource.MANUAL) {
+            if (applyToAll || selected.size <= 1 || previewUri == null) {
+                manualTime = millis
+                timeOverrides = emptyMap()
+            } else {
+                previewUri?.let { timeOverrides = timeOverrides + (it to millis) }
+            }
+        } else {
+            timeOverrides = emptyMap()
+            if (source == StampTimeSource.NOW) clockMillis = System.currentTimeMillis()
+        }
+        refreshPreview()
+    }
+
+    fun onAddressSheetConfirm(source: String, text: String, applyToAll: Boolean) {
+        when (source) {
+            "live" -> {
+                manualAddress = ""
+                addressOverrides = emptyMap()
+                onUseLiveLocation(true)
+            }
+            "manual" -> {
+                onUseLiveLocation(false)
+                if (applyToAll || selected.size <= 1 || previewUri == null) {
+                    manualAddress = text
+                    addressOverrides = emptyMap()
+                } else {
+                    previewUri?.let { addressOverrides = addressOverrides + (it to text) }
+                }
+            }
+            else -> {
+                manualAddress = ""
+                addressOverrides = emptyMap()
+                onUseLiveLocation(false)
+            }
+        }
+        addressUnavailable = showAddress &&
+            prepared?.autoAddress == null &&
+            liveAddress.isNullOrBlank() &&
+            effectiveManualAddress.isBlank()
+        refreshPreview()
     }
 
     fun tickClock() {
@@ -240,7 +319,6 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         val targets = selected
         // Snapshot the time choice so one batch always uses one instant.
         val source = timeSource
-        val manualAtSave = manualTime
         val batchNow = System.currentTimeMillis()
         val sourceLabel = when (source) {
             StampTimeSource.PHOTO -> "foto"
@@ -259,8 +337,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                 val outcome = withContext(Dispatchers.IO) {
                     runCatching {
                         val info = preparePhoto(context, uri)
-                        val address = addressFor(info)
-                        val stampTime = stampTimeFor(info, batchNow, source, manualAtSave)
+                        val address = addressFor(info, uri)
+                        val stampTime = stampTimeFor(info, batchNow, uri, source)
                         val bitmap = BitmapLoader.decodeFull(context, uri)
                         try {
                             OverlayRenderer.draw(
@@ -335,7 +413,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun drawStamp(bitmap: Bitmap, info: PreparedPhoto, stampTime: Long) {
-        val address = addressFor(info)
+        val address = addressFor(info, previewUri)
         OverlayRenderer.draw(
             canvas = Canvas(bitmap),
             width = bitmap.width,
@@ -350,18 +428,24 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     private fun stampTimeFor(
         info: PreparedPhoto,
         now: Long,
-        source: StampTimeSource = timeSource,
-        manual: Long = manualTime
+        uri: Uri? = previewUri,
+        source: StampTimeSource = timeSource
     ): Long = when (source) {
         StampTimeSource.PHOTO -> info.takenAt
         StampTimeSource.NOW -> now
-        StampTimeSource.MANUAL -> manual.takeIf { it > 0L } ?: info.takenAt
+        StampTimeSource.MANUAL -> {
+            val manual = uri?.let { timeOverrides[it] } ?: manualTime
+            manual.takeIf { it > 0L } ?: info.takenAt
+        }
     }
 
-    private fun addressFor(info: PreparedPhoto): String? {
-        info.autoAddress?.takeIf { it.isNotBlank() }?.let { return it }
-        if (useLiveLocation) liveAddress?.takeIf { it.isNotBlank() }?.let { return it }
-        return manualAddress.trim().ifBlank { null }
+    private fun addressFor(info: PreparedPhoto, uri: Uri? = previewUri): String? {
+        val manual = (uri?.let { addressOverrides[it] } ?: manualAddress).trim()
+        if (manual.isNotEmpty()) return manual
+        if (useLiveLocation) {
+            liveAddress?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return info.autoAddress?.takeIf { it.isNotBlank() }
     }
 
     private suspend fun preparePhoto(context: Application, uri: Uri): PreparedPhoto {

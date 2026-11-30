@@ -22,6 +22,7 @@ import com.nirune.potreta.stamp.PhotoCode
 import com.nirune.potreta.stamp.PhotoMeta
 import com.nirune.potreta.stamp.PhotoUris
 import com.nirune.potreta.stamp.StampSaver
+import com.nirune.potreta.stamp.StampTemplate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -83,6 +84,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     var clockMillis by mutableStateOf(System.currentTimeMillis())
         private set
     var addressState by mutableStateOf(AddressUiState.OK)
+        private set
+    var template by mutableStateOf(StampTemplate.load(application))
         private set
 
     private var overrides by mutableStateOf<Map<Uri, PhotoOverride>>(emptyMap())
@@ -283,6 +286,12 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         refreshPreview()
     }
 
+    fun onTemplateChanged(value: StampTemplate) {
+        template = value
+        StampTemplate.save(getApplication(), value)
+        refreshPreview()
+    }
+
     fun tickClock() {
         clockMillis = System.currentTimeMillis()
         if (timeSourceFor(previewUri) == StampTimeSource.NOW) refreshPreview()
@@ -456,7 +465,10 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                                 time = PhotoMeta.timeText(stampTime),
                                 date = PhotoMeta.dateText(stampTime),
                                 address = if (showAddress) address else null,
-                                code = info.code
+                                code = info.code,
+                                template = template,
+                                stampTimeMillis = stampTime,
+                                sourceBitmap = bitmap
                             )
                             StampSaver.save(
                                 context = context,
@@ -559,7 +571,10 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
             time = PhotoMeta.timeText(stampTime),
             date = PhotoMeta.dateText(stampTime),
             address = if (showAddress) address else null,
-            code = info.code
+            code = info.code,
+            template = template,
+            stampTimeMillis = stampTime,
+            sourceBitmap = bitmap
         )
     }
 

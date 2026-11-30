@@ -14,6 +14,7 @@ import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoCode
 import com.nirune.potreta.stamp.PhotoMeta
 import com.nirune.potreta.stamp.StampSaver
+import com.nirune.potreta.stamp.StampTemplate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -49,6 +50,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     var timeMode by mutableStateOf(CameraTimeMode.AUTO)
         private set
     var manualTime by mutableStateOf(0L)
+        private set
+    var template by mutableStateOf(StampTemplate.load(application))
         private set
     var saveCoordinatesInExif by mutableStateOf(false)
         private set
@@ -111,6 +114,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun onStampTimeConfirm(mode: CameraTimeMode, millis: Long) {
         timeMode = mode
         if (mode == CameraTimeMode.MANUAL) manualTime = millis
+    }
+
+    fun onTemplateChanged(value: StampTemplate) {
+        template = value
+        StampTemplate.save(getApplication(), value)
     }
 
     /** Time drawn on the stamp. Manual mode is frozen until the mode changes again. */
@@ -206,7 +214,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 time = PhotoMeta.timeText(stampTime),
                 date = PhotoMeta.dateText(stampTime),
                 address = address,
-                code = code
+                code = code,
+                template = template,
+                stampTimeMillis = stampTime,
+                sourceBitmap = bitmap
             )
             return StampSaver.save(
                 context = getApplication(),

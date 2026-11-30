@@ -103,6 +103,7 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     val snackbarHost = remember { SnackbarHostState() }
     var showAddressSheet by rememberSaveable { mutableStateOf(false) }
     var showTimeSheet by rememberSaveable { mutableStateOf(false) }
+    var showTemplateSheet by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -148,7 +149,8 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
         viewModel.effectiveManualAddress,
         viewModel.effectiveManualTime,
         viewModel.addressSourceMode,
-        viewModel.activeTimeSource
+        viewModel.activeTimeSource,
+        viewModel.template
     ) {
         delay(300)
         viewModel.refreshPreview()
@@ -207,7 +209,8 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
                 onEditAddress = { showAddressSheet = true },
                 onEditTime = {
                     showTimeSheet = true
-                }
+                },
+                onEditTemplate = { showTemplateSheet = true }
             )
         }
     }
@@ -238,6 +241,17 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
                 showTimeSheet = false
             },
             onDismiss = { showTimeSheet = false }
+        )
+    }
+
+    if (showTemplateSheet) {
+        TemplateSheet(
+            selected = viewModel.template,
+            onSelect = { template ->
+                viewModel.onTemplateChanged(template)
+                showTemplateSheet = false
+            },
+            onDismiss = { showTemplateSheet = false }
         )
     }
 }
@@ -471,7 +485,8 @@ private fun SettingsCard(
 private fun ControlPanel(
     viewModel: StampViewModel,
     onEditAddress: () -> Unit,
-    onEditTime: () -> Unit
+    onEditTime: () -> Unit,
+    onEditTemplate: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -509,6 +524,14 @@ private fun ControlPanel(
                 enabled = !viewModel.isSaving
             )
         }
+        SettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            label = "Templat",
+            value = viewModel.template.label,
+            onClick = onEditTemplate,
+            drawableRes = R.drawable.ic_template,
+            enabled = !viewModel.isSaving
+        )
 
         val addressNotFromPhoto = viewModel.showAddress &&
             viewModel.addressSourceMode != StampAddressSource.PHOTO

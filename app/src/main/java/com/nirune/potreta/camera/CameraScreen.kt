@@ -128,6 +128,7 @@ import com.nirune.potreta.presentation.ui.AddressPickerModel
 import com.nirune.potreta.presentation.ui.AddressPickerView
 import com.nirune.potreta.presentation.ui.NearbyPickerEntry
 import com.nirune.potreta.presentation.ui.ProvideTextToolbar
+import com.nirune.potreta.presentation.ui.TemplateSheet
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoMeta
 import java.util.Calendar
@@ -272,6 +273,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     var showRatioPicker by remember { mutableStateOf(false) }
     var showAddressSheet by remember { mutableStateOf(false) }
     var showTimeSheet by remember { mutableStateOf(false) }
+    var showTemplateSheet by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var previewUseCase by remember { mutableStateOf<Preview?>(null) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
@@ -512,7 +514,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         viewModel.hasFreshFix,
         viewModel.isMockDetected,
         viewModel.timeMode,
-        viewModel.manualTime
+        viewModel.manualTime,
+        viewModel.template
     ) {
         value = withContext(Dispatchers.Default) {
             val bitmap = Bitmap.createBitmap(overlayWidth, overlayHeight, Bitmap.Config.ARGB_8888)
@@ -523,7 +526,9 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 time = PhotoMeta.timeText(stampTime),
                 date = PhotoMeta.dateText(stampTime),
                 address = address,
-                code = PREVIEW_CODE_PLACEHOLDER
+                code = PREVIEW_CODE_PLACEHOLDER,
+                template = viewModel.template,
+                stampTimeMillis = stampTime
             )
             bitmap.asImageBitmap()
         }
@@ -575,6 +580,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                             flashLabel = System.currentTimeMillis() to next.label
                             flashMode = next
                         },
+                        onTemplateClick = { showTemplateSheet = true },
                         onRatioClick = { showRatioPicker = true },
                         onSwitchCamera = {
                             lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
@@ -687,6 +693,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                             flashLabel = System.currentTimeMillis() to next.label
                             flashMode = next
                         },
+                        onTemplateClick = { showTemplateSheet = true },
                         onRatioClick = { showRatioPicker = true },
                         onSwitchCamera = {
                             lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
@@ -791,6 +798,17 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 showTimeSheet = false
             },
             onDismiss = { showTimeSheet = false }
+        )
+    }
+
+    if (showTemplateSheet) {
+        TemplateSheet(
+            selected = viewModel.template,
+            onSelect = { template ->
+                viewModel.onTemplateChanged(template)
+                showTemplateSheet = false
+            },
+            onDismiss = { showTemplateSheet = false }
         )
     }
 }
@@ -933,6 +951,7 @@ private fun CameraTopBar(
     ratioLabel: String,
     uiRotation: Int,
     onFlashClick: () -> Unit,
+    onTemplateClick: () -> Unit,
     onRatioClick: () -> Unit,
     onSwitchCamera: () -> Unit
 ) {
@@ -957,6 +976,15 @@ private fun CameraTopBar(
                     )
                 }
             }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        OrientationRotator(degrees = uiRotation) {
+            IconCircleButton(
+                drawableRes = R.drawable.ic_template,
+                contentDescription = "Templat",
+                enabled = true,
+                onClick = onTemplateClick
+            )
         }
         Spacer(modifier = Modifier.weight(1f))
         OrientationRotator(degrees = uiRotation) {

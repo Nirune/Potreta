@@ -1,15 +1,21 @@
 package com.nirune.potreta.stamp
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -50,9 +56,25 @@ object OverlayRenderer {
         time: String,
         date: String,
         address: String?,
-        code: String
+        code: String,
+        template: StampTemplate = StampTemplate.KLASIK,
+        stampTimeMillis: Long = 0L,
+        sourceBitmap: Bitmap? = null
     ) {
         if (width <= 0 || height <= 0) return
+        if (template == StampTemplate.LIQUID_GLASS) {
+            drawLiquidGlass(
+                canvas = canvas,
+                width = width,
+                height = height,
+                time = time,
+                address = address,
+                code = code,
+                stampTimeMillis = stampTimeMillis,
+                sourceBitmap = sourceBitmap
+            )
+            return
+        }
         val u = resolveScale(width, height, address)
 
         val bottomMargin = minOf(BOTTOM_MARGIN_BASE * u, height * 0.075f)
@@ -309,5 +331,223 @@ object OverlayRenderer {
             Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
         if (withShadow) setShadowLayer(5f * u, 0f, 2f * u, SHADOW_COLOR)
+    }
+
+    private val liquidDateFormat = SimpleDateFormat("EEEE, d MMM yyyy", Locale("id", "ID"))
+
+    private fun liquidDateText(millis: Long): String =
+        if (millis > 0L) liquidDateFormat.format(Date(millis)) else ""
+
+    // Liquid Glass sizes, in units of u. Initial values taken from the reference
+    // artwork; horizontal padding and row gaps are not specified there.
+    private const val LG_TIME_TEXT = 61f
+    private const val LG_DATE_TEXT = 21f
+    private const val LG_ADDRESS_TEXT = 13f
+    private const val LG_ID_TEXT = 12f
+    private const val LG_DIVIDER_HEIGHT = 65f
+    private const val LG_DIVIDER_GAP = 14f
+    private const val LG_MIN_WIDTH = 440f
+    private const val LG_MAX_WIDTH = 680f
+    private const val LG_MIN_HEIGHT = 94f
+    private const val LG_V_PADDING = 14f
+    private const val LG_H_PADDING = 22f
+    private const val LG_LINE_GAP = 8f
+
+    /** Translucent blurred glass pill at the bottom left. */
+    private fun drawLiquidGlass(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        time: String,
+        address: String?,
+        code: String,
+        stampTimeMillis: Long,
+        sourceBitmap: Bitmap?
+    ) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 240f).coerceAtLeast(0.3f)
+        val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
+        val hasAddress = !address.isNullOrBlank()
+
+        val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = LG_TIME_TEXT * u
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            color = Color.WHITE
+            setShadowLayer(5f * u, 0f, 2f * u, SHADOW_COLOR)
+        }
+        val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = LG_DATE_TEXT * u
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            color = Color.WHITE
+        }
+        val addressPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = LG_ADDRESS_TEXT * u
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            color = Color.argb(217, 255, 255, 255)
+        }
+        val idPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = LG_ID_TEXT * u
+            typeface = Typeface.MONOSPACE
+            color = Color.argb(179, 255, 255, 255)
+        }
+
+        val dateText = liquidDateText(stampTimeMillis)
+        val idText = "ID: $code"
+        val timeWidth = timePaint.measureText(time)
+
+        val maxPillWidth = LG_MAX_WIDTH * u
+        val minPillWidth = LG_MIN_WIDTH * u
+        val innerPadding = LG_H_PADDING * u
+        val dividerGap = LG_DIVIDER_GAP * u
+        val dividerWidth = 1.2f * u
+        val availableRight = (
+            maxPillWidth - timeWidth - dividerGap * 2 - dividerWidth - innerPadding * 2
+            ).coerceAtLeast(60f * u)
+
+        val addressLayout = if (hasAddress) {
+            val text = address!!.replace('\n', ' ').trim()
+            StaticLayout.Builder
+                .obtain(text, 0, text.length, addressPaint, availableRight.toInt().coerceAtLeast(1))
+                .setLineSpacing(0f, 1.0f)
+                .setMaxLines(2)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setIncludePad(false)
+                .build()
+        } else {
+            null
+        }
+
+        val dateWidth = datePaint.measureText(dateText)
+        val idWidth = idPaint.measureText(idText)
+        val contentWidth = maxOf(
+            if (dateWidth <= availableRight) dateWidth else availableRight,
+            if (idWidth <= availableRight) idWidth else availableRight,
+            addressLayout?.width?.toFloat() ?: 0f
+        )
+        var pillWidth = timeWidth + dividerGap * 2 + dividerWidth + contentWidth + innerPadding * 2
+        pillWidth = pillWidth.coerceIn(minPillWidth, maxPillWidth)
+
+        val dateMetrics = datePaint.fontMetrics
+        val idMetrics = idPaint.fontMetrics
+        val dateLineHeight = dateMetrics.descent - dateMetrics.ascent
+        val idLineHeight = idMetrics.descent - idMetrics.ascent
+        val lineGap = LG_LINE_GAP * u
+        var contentHeight = dateLineHeight
+        if (addressLayout != null) contentHeight += lineGap + addressLayout.height
+        contentHeight += lineGap + idLineHeight
+
+        val vPadding = LG_V_PADDING * u
+        val pillHeight = max(LG_MIN_HEIGHT * u, contentHeight + 2 * vPadding)
+        val left = 27f * u
+        val bottom = height - bottomMargin
+        val top = bottom - pillHeight
+        val right = left + pillWidth
+
+        val pillPath = Path().apply {
+            addRoundRect(
+                RectF(left, top, right, bottom),
+                pillHeight / 2f,
+                pillHeight / 2f,
+                Path.Direction.CW
+            )
+        }
+
+        // (a) Blurred cut of the photo behind the pill, downscaled then upscaled.
+        if (sourceBitmap != null && !sourceBitmap.isRecycled) {
+            val cutLeft = max(0f, left).toInt()
+            val cutTop = max(0f, top).toInt()
+            val cutRight = min(sourceBitmap.width, right.toInt())
+            val cutBottom = min(sourceBitmap.height, bottom.toInt())
+            val cutWidth = cutRight - cutLeft
+            val cutHeight = cutBottom - cutTop
+            if (cutWidth > 4 && cutHeight > 4) {
+                var cut: Bitmap? = null
+                var small: Bitmap? = null
+                var blurred: Bitmap? = null
+                try {
+                    cut = Bitmap.createBitmap(sourceBitmap, cutLeft, cutTop, cutWidth, cutHeight)
+                    small = Bitmap.createScaledBitmap(
+                        cut,
+                        max(1, cutWidth / 16),
+                        max(1, cutHeight / 16),
+                        true
+                    )
+                    blurred = Bitmap.createScaledBitmap(small, cutWidth, cutHeight, true)
+                    val save = canvas.save()
+                    canvas.clipPath(pillPath)
+                    canvas.drawBitmap(blurred, cutLeft.toFloat(), cutTop.toFloat(), null)
+                    canvas.restoreToCount(save)
+                } catch (_: Throwable) {
+                    // Memory or bounds failure: the dark fill below still shows.
+                } finally {
+                    blurred?.recycle()
+                    if (small !== null && small !== cut) small.recycle()
+                    cut?.recycle()
+                }
+            }
+        }
+
+        // (b) Dark fill, (c) diagonal white gradient, (d) hairline border.
+        canvas.drawPath(
+            pillPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(77, 0, 0, 0) }
+        )
+        canvas.drawPath(
+            pillPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    left, top, right, bottom,
+                    Color.argb(46, 255, 255, 255),
+                    Color.argb(10, 255, 255, 255),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
+        canvas.drawPath(
+            pillPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = dividerWidth
+                color = Color.argb(89, 255, 255, 255)
+            }
+        )
+
+        // Left: time, vertically centred, then a thin vertical divider.
+        val timeMetrics = timePaint.fontMetrics
+        val timeBaseline = (top + bottom) / 2f - (timeMetrics.ascent + timeMetrics.descent) / 2f
+        canvas.drawText(time, left + innerPadding, timeBaseline, timePaint)
+        val dividerX = left + innerPadding + timeWidth + dividerGap
+        val dividerHalf = LG_DIVIDER_HEIGHT * u / 2f
+        val centerY = (top + bottom) / 2f
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(89, 255, 255, 255)
+            strokeWidth = dividerWidth
+            style = Paint.Style.STROKE
+        }
+        canvas.drawLine(dividerX, centerY - dividerHalf, dividerX, centerY + dividerHalf, dividerPaint)
+
+        // Right column: date, address (optional), photo id.
+        val rightLeft = dividerX + dividerGap
+        val contentTop = top + (pillHeight - contentHeight) / 2f
+        val dateShown = if (dateWidth <= availableRight) {
+            dateText
+        } else {
+            TextUtils.ellipsize(dateText, datePaint, availableRight, TextUtils.TruncateAt.END).toString()
+        }
+        canvas.drawText(dateShown, rightLeft, contentTop - dateMetrics.ascent, datePaint)
+        var cursor = contentTop + dateLineHeight
+        if (addressLayout != null) {
+            canvas.save()
+            canvas.translate(rightLeft, cursor + lineGap)
+            addressLayout.draw(canvas)
+            canvas.restore()
+            cursor += lineGap + addressLayout.height
+        }
+        val idShown = if (idWidth <= availableRight) {
+            idText
+        } else {
+            TextUtils.ellipsize(idText, idPaint, availableRight, TextUtils.TruncateAt.END).toString()
+        }
+        canvas.drawText(idShown, rightLeft, cursor + lineGap - idMetrics.ascent, idPaint)
     }
 }

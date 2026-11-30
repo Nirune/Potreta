@@ -1,5 +1,6 @@
 package com.nirune.potreta.stamp
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -13,6 +14,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import com.nirune.potreta.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,7 +61,8 @@ object OverlayRenderer {
         code: String,
         template: StampTemplate = StampTemplate.KLASIK,
         stampTimeMillis: Long = 0L,
-        sourceBitmap: Bitmap? = null
+        sourceBitmap: Bitmap? = null,
+        iconContext: Context? = null
     ) {
         if (width <= 0 || height <= 0) return
         if (template == StampTemplate.LIQUID_GLASS) {
@@ -72,6 +75,20 @@ object OverlayRenderer {
                 code = code,
                 stampTimeMillis = stampTimeMillis,
                 sourceBitmap = sourceBitmap
+            )
+            return
+        }
+        if (template == StampTemplate.PURE_GLASS) {
+            drawPureGlass(
+                canvas = canvas,
+                width = width,
+                height = height,
+                time = time,
+                address = address,
+                code = code,
+                stampTimeMillis = stampTimeMillis,
+                sourceBitmap = sourceBitmap,
+                iconContext = iconContext
             )
             return
         }
@@ -338,6 +355,89 @@ object OverlayRenderer {
     private fun liquidDateText(millis: Long): String =
         if (millis > 0L) liquidDateFormat.format(Date(millis)) else ""
 
+    /**
+     * Cuts a small region out of the photo, shrinks it and scales it back up with
+     * filtering: a cheap, memory-safe blur. Returns null on any failure.
+     */
+    private fun createBlurredCut(
+        source: Bitmap,
+        cutLeft: Int,
+        cutTop: Int,
+        cutWidth: Int,
+        cutHeight: Int,
+        divisor: Int
+    ): Bitmap? {
+        if (cutWidth <= 4 || cutHeight <= 4) return null
+        return try {
+            val cut = Bitmap.createBitmap(source, cutLeft, cutTop, cutWidth, cutHeight)
+            val small = Bitmap.createScaledBitmap(
+                cut,
+                max(1, cutWidth / divisor),
+                max(1, cutHeight / divisor),
+                true
+            )
+            val blurred = Bitmap.createScaledBitmap(small, cutWidth, cutHeight, true)
+            if (small !== cut) small.recycle()
+            cut.recycle()
+            blurred
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Glass layers shared by the glass templates, drawn inside the pill path. */
+    private fun drawGlassBase(
+        canvas: Canvas,
+        pillPath: Path,
+        pill: RectF,
+        blurred: Bitmap?,
+        cutLeft: Int,
+        cutTop: Int,
+        u: Float
+    ) {
+        if (blurred != null) {
+            val save = canvas.save()
+            canvas.clipPath(pillPath)
+            canvas.drawBitmap(blurred, cutLeft.toFloat(), cutTop.toFloat(), null)
+            canvas.restoreToCount(save)
+        }
+        canvas.drawPath(
+            pillPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 0, 0, 0) }
+        )
+        canvas.drawPath(
+            pillPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    pill.left, pill.top, pill.right, pill.bottom,
+                    Color.argb(41, 255, 255, 255),
+                    Color.argb(13, 255, 255, 255),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
+        canvas.drawPath(
+            pillPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.2f * u
+                color = Color.argb(115, 255, 255, 255)
+            }
+        )
+        // Thin highlight along the inner top edge.
+        val inset = pill.height() / 2f
+        canvas.drawLine(
+            pill.left + inset,
+            pill.top + 2f * u,
+            pill.right - inset,
+            pill.top + 2f * u,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeWidth = 1f * u
+                color = Color.argb(89, 255, 255, 255)
+            }
+        )
+    }
+
     // Liquid Glass sizes, in units of u. Initial values taken from the reference
     // artwork; horizontal padding and row gaps are not specified there.
     private const val LG_TIME_TEXT = 61f
@@ -458,32 +558,15 @@ object OverlayRenderer {
             val cutTop = max(0f, top).toInt()
             val cutRight = min(sourceBitmap.width, right.toInt())
             val cutBottom = min(sourceBitmap.height, bottom.toInt())
-            val cutWidth = cutRight - cutLeft
-            val cutHeight = cutBottom - cutTop
-            if (cutWidth > 4 && cutHeight > 4) {
-                var cut: Bitmap? = null
-                var small: Bitmap? = null
-                var blurred: Bitmap? = null
-                try {
-                    cut = Bitmap.createBitmap(sourceBitmap, cutLeft, cutTop, cutWidth, cutHeight)
-                    small = Bitmap.createScaledBitmap(
-                        cut,
-                        max(1, cutWidth / 16),
-                        max(1, cutHeight / 16),
-                        true
-                    )
-                    blurred = Bitmap.createScaledBitmap(small, cutWidth, cutHeight, true)
-                    val save = canvas.save()
-                    canvas.clipPath(pillPath)
-                    canvas.drawBitmap(blurred, cutLeft.toFloat(), cutTop.toFloat(), null)
-                    canvas.restoreToCount(save)
-                } catch (_: Throwable) {
-                    // Memory or bounds failure: the dark fill below still shows.
-                } finally {
-                    blurred?.recycle()
-                    if (small !== null && small !== cut) small.recycle()
-                    cut?.recycle()
-                }
+            val blurred = createBlurredCut(
+                sourceBitmap, cutLeft, cutTop, cutRight - cutLeft, cutBottom - cutTop, 16
+            )
+            if (blurred != null) {
+                val save = canvas.save()
+                canvas.clipPath(pillPath)
+                canvas.drawBitmap(blurred, cutLeft.toFloat(), cutTop.toFloat(), null)
+                canvas.restoreToCount(save)
+                blurred.recycle()
             }
         }
 
@@ -549,5 +632,255 @@ object OverlayRenderer {
             TextUtils.ellipsize(idText, idPaint, availableRight, TextUtils.TruncateAt.END).toString()
         }
         canvas.drawText(idShown, rightLeft, cursor + lineGap - idMetrics.ascent, idPaint)
+    }
+
+    private val pureDayFormat = SimpleDateFormat("EEEE,", Locale("id", "ID"))
+    private val pureDateFormat = SimpleDateFormat("d MMM yyyy", Locale("id", "ID"))
+
+    // Pure Glass sizes, in units of u, from the reference artwork. Row and icon
+    // gaps follow the same reference; where it is silent the closest value is used.
+    private const val PG_TIME_HEIGHT = 98f
+    private const val PG_ADDR_HEIGHT = 85f
+    private const val PG_CODE_ROW_HEIGHT = 30f
+    private const val PG_CODE_GAP = 36f
+    private const val PG_PILL_GAP = 4f
+    private const val PG_TIME_TEXT = 54f
+    private const val PG_DATE_TEXT = 20f
+    private const val PG_ADDR1_TEXT = 21f
+    private const val PG_ADDR2_TEXT = 16f
+    private const val PG_CODE_TEXT = 16f
+    private const val PG_DIVIDER_WIDTH = 1.5f
+    private const val PG_DIVIDER_HEIGHT = 55f
+    private const val PG_ELEMENT_GAP = 32f
+    private const val PG_ADDR_GAP = 37f
+    private const val PG_CONTENT_INDENT = 42f
+    private const val PG_CAM_ICON = 48f
+    private const val PG_PIN_ICON = 26f
+    private const val PG_CODE_ICON = 18f
+
+    /** Two stacked glass pills with a bare code row underneath. */
+    private fun drawPureGlass(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        time: String,
+        address: String?,
+        code: String,
+        stampTimeMillis: Long,
+        sourceBitmap: Bitmap?,
+        iconContext: Context?
+    ) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 270f).coerceAtLeast(0.3f)
+        val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
+        val hasAddress = !address.isNullOrBlank()
+        val left = 27f * u
+        val indent = PG_CONTENT_INDENT * u
+        val gap = PG_ELEMENT_GAP * u
+
+        val timeHeight = PG_TIME_HEIGHT * u
+        val addrHeight = PG_ADDR_HEIGHT * u
+        val codeRowHeight = PG_CODE_ROW_HEIGHT * u
+        val codeGap = PG_CODE_GAP * u
+        val pillGap = PG_PILL_GAP * u
+
+        val stackBottom = height - bottomMargin
+        val addrBottom = stackBottom - codeRowHeight - codeGap
+        val addrTop = addrBottom - addrHeight
+        // Without an address pill the time pill drops into the bottom position.
+        val timeBottom = if (hasAddress) addrTop - pillGap else addrBottom
+        val timeTop = timeBottom - timeHeight
+
+        fun textPaint(size: Float, alpha: Int, monospace: Boolean = false): TextPaint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size * u
+                color = Color.argb(alpha, 255, 255, 255)
+                typeface = if (monospace) {
+                    Typeface.MONOSPACE
+                } else {
+                    Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                setShadowLayer(2f * u, 0f, 1f * u, Color.argb(89, 0, 0, 0))
+            }
+
+        val timePaint = textPaint(PG_TIME_TEXT, 255).apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val datePaint = textPaint(PG_DATE_TEXT, 255)
+        val addr1Paint = textPaint(PG_ADDR1_TEXT, 255)
+        val addr2Paint = textPaint(PG_ADDR2_TEXT, 191)
+        val codePaint = textPaint(PG_CODE_TEXT, 230, monospace = true)
+
+        val dayLine = if (stampTimeMillis > 0L) pureDayFormat.format(Date(stampTimeMillis)) else ""
+        val dateLine = if (stampTimeMillis > 0L) pureDateFormat.format(Date(stampTimeMillis)) else ""
+
+        val camSize = PG_CAM_ICON * u
+        val dividerWidth = PG_DIVIDER_WIDTH * u
+        val dividerHeight = PG_DIVIDER_HEIGHT * u
+        val timeContentWidth = camSize + gap + dividerWidth + gap +
+            timePaint.measureText(time) + gap + dividerWidth + gap +
+            max(datePaint.measureText(dayLine), datePaint.measureText(dateLine))
+        val timePillWidth = timeContentWidth + 2 * indent
+
+        val pinHeight = PG_PIN_ICON * u
+        val pinWidth = PG_PIN_ICON * u
+        val addrGap = PG_ADDR_GAP * u
+        val raw = address?.replace('\n', ' ')?.trim().orEmpty()
+        val comma = raw.indexOf(',')
+        val line1 = if (comma >= 0) raw.substring(0, comma).trim() else raw
+        val line2 = if (comma >= 0) raw.substring(comma + 1).trim().ifBlank { null } else null
+        val addrMaxInner = (LG_MAX_WIDTH * u - pinWidth - addrGap - 2 * indent).coerceAtLeast(60f * u)
+        val shown1 = ellipsizeTo(line1, addr1Paint, addrMaxInner)
+        val shown2 = line2?.let { ellipsizeTo(it, addr2Paint, addrMaxInner) }
+        val addrTextWidth = maxOf(
+            addr1Paint.measureText(shown1),
+            shown2?.let { addr2Paint.measureText(it) } ?: 0f
+        )
+        val addrPillWidth = if (!hasAddress) {
+            0f
+        } else {
+            (pinWidth + addrGap + addrTextWidth + 2 * indent)
+                .coerceIn(LG_MIN_WIDTH * u, LG_MAX_WIDTH * u)
+        }
+
+        val timeRect = RectF(left, timeTop, left + timePillWidth, timeBottom)
+        val timePath = roundedPillPath(timeRect)
+        val addrRect = RectF(left, addrTop, left + addrPillWidth, addrBottom)
+        val addrPath = roundedPillPath(addrRect)
+
+        val cutLeft = max(0f, left).toInt()
+        val cutTop = max(0f, timeTop).toInt()
+        val cutRight = min(sourceBitmap?.width ?: width, max(timeRect.right, addrRect.right).toInt())
+        val cutBottom = min(sourceBitmap?.height ?: height, addrBottom.toInt())
+        val blurred = sourceBitmap?.takeIf { !it.isRecycled }?.let {
+            createBlurredCut(it, cutLeft, cutTop, cutRight - cutLeft, cutBottom - cutTop, 12)
+        }
+        drawGlassBase(canvas, timePath, timeRect, blurred, cutLeft, cutTop, u)
+        if (hasAddress) {
+            drawGlassBase(canvas, addrPath, addrRect, blurred, cutLeft, cutTop, u)
+        }
+        blurred?.recycle()
+
+        // Time pill content, vertically centred.
+        val timeCenter = (timeTop + timeBottom) / 2f
+        var x = left + indent
+        drawIcon(iconContext, canvas, R.drawable.ic_pure_camera, x, timeCenter - camSize / 2f, camSize)
+        x += camSize + gap
+        drawDivider(canvas, x, timeCenter, dividerHeight, dividerWidth)
+        x += dividerWidth + gap
+        val timeMetrics = timePaint.fontMetrics
+        canvas.drawText(
+            time,
+            x,
+            timeCenter - (timeMetrics.ascent + timeMetrics.descent) / 2f,
+            timePaint
+        )
+        x += timePaint.measureText(time) + gap
+        drawDivider(canvas, x, timeCenter, dividerHeight, dividerWidth)
+        x += dividerWidth + gap
+        val dateHeight = (-datePaint.fontMetrics.ascent + datePaint.fontMetrics.descent) * 2 + 2f * u
+        val dateTop = timeCenter - dateHeight / 2f
+        canvas.drawText(dayLine, x, dateTop - datePaint.fontMetrics.ascent, datePaint)
+        canvas.drawText(
+            dateLine,
+            x,
+            dateTop - datePaint.fontMetrics.ascent +
+                (-datePaint.fontMetrics.ascent + datePaint.fontMetrics.descent) + 2f * u,
+            datePaint
+        )
+
+        // Address pill content.
+        if (hasAddress) {
+            val addrCenter = (addrTop + addrBottom) / 2f
+            var ax = left + indent
+            drawIcon(
+                iconContext, canvas, R.drawable.ic_pure_pin,
+                ax, addrCenter - pinHeight / 2f, pinHeight
+            )
+            ax += pinWidth + addrGap
+            val line1Height = -addr1Paint.fontMetrics.ascent + addr1Paint.fontMetrics.descent
+            val line2Height = if (shown2 != null) {
+                -addr2Paint.fontMetrics.ascent + addr2Paint.fontMetrics.descent
+            } else {
+                0f
+            }
+            val textHeight = line1Height + 2f * u + line2Height
+            val textTop = addrCenter - textHeight / 2f
+            canvas.drawText(shown1, ax, textTop - addr1Paint.fontMetrics.ascent, addr1Paint)
+            if (shown2 != null) {
+                canvas.drawText(
+                    shown2,
+                    ax,
+                    textTop + line1Height + 2f * u - addr2Paint.fontMetrics.ascent,
+                    addr2Paint
+                )
+            }
+        }
+
+        // Bare code row, indented with the pill content.
+        val codeCenter = stackBottom - codeRowHeight / 2f
+        var cx = left + indent
+        drawIcon(
+            iconContext, canvas, R.drawable.ic_pure_image,
+            cx, codeCenter - PG_CODE_ICON * u / 2f, PG_CODE_ICON * u
+        )
+        cx += PG_CODE_ICON * u + 14f * u
+        val codeMetrics = codePaint.fontMetrics
+        canvas.drawText(
+            code,
+            cx,
+            codeCenter - (codeMetrics.ascent + codeMetrics.descent) / 2f,
+            codePaint
+        )
+    }
+
+    private fun roundedPillPath(rect: RectF): Path = Path().apply {
+        val radius = rect.height() / 2f
+        addRoundRect(rect, radius, radius, Path.Direction.CW)
+    }
+
+    private fun drawDivider(
+        canvas: Canvas,
+        x: Float,
+        centerY: Float,
+        height: Float,
+        width: Float
+    ) {
+        canvas.drawLine(
+            x,
+            centerY - height / 2f,
+            x,
+            centerY + height / 2f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeWidth = width
+                color = Color.argb(140, 255, 255, 255)
+            }
+        )
+    }
+
+    private fun ellipsizeTo(text: String, paint: TextPaint, maxWidth: Float): String =
+        if (paint.measureText(text) <= maxWidth) {
+            text
+        } else {
+            TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END).toString()
+        }
+
+    private fun drawIcon(
+        context: Context?,
+        canvas: Canvas,
+        resId: Int,
+        left: Float,
+        top: Float,
+        size: Float
+    ) {
+        if (context == null) return
+        val drawable = context.getDrawable(resId) ?: return
+        drawable.setBounds(
+            left.toInt(),
+            top.toInt(),
+            (left + size).toInt(),
+            (top + size).toInt()
+        )
+        drawable.setTint(Color.WHITE)
+        drawable.draw(canvas)
     }
 }

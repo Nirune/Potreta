@@ -468,7 +468,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                                 code = info.code,
                                 template = template,
                                 stampTimeMillis = stampTime,
-                                sourceBitmap = bitmap
+                                sourceBitmap = bitmap,
+                                iconContext = context
                             )
                             StampSaver.save(
                                 context = context,
@@ -574,7 +575,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
             code = info.code,
             template = template,
             stampTimeMillis = stampTime,
-            sourceBitmap = bitmap
+            sourceBitmap = bitmap,
+            iconContext = getApplication()
         )
     }
 

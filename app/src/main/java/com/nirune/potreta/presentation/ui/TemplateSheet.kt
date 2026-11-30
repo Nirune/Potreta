@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nirune.potreta.stamp.OverlayRenderer
@@ -99,6 +100,12 @@ fun TemplateSheet(
                     modifier = Modifier.weight(1f)
                 )
                 TemplateCard(
+                    template = StampTemplate.PURE_GLASS,
+                    selected = selected == StampTemplate.PURE_GLASS,
+                    onSelect = onSelect,
+                    modifier = Modifier.weight(1f)
+                )
+                TemplateCard(
                     template = StampTemplate.KLASIK,
                     selected = selected == StampTemplate.KLASIK,
                     onSelect = onSelect,
@@ -117,7 +124,8 @@ private fun TemplateCard(
     modifier: Modifier = Modifier
 ) {
     // Rendered once per template and cached for this composition.
-    val preview = remember(template) { renderTemplatePreview(template) }
+    val context = LocalContext.current
+    val preview = remember(template) { renderTemplatePreview(template, context) }
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
@@ -154,7 +162,10 @@ private fun TemplateCard(
     }
 }
 
-private fun renderTemplatePreview(template: StampTemplate): androidx.compose.ui.graphics.ImageBitmap {
+private fun renderTemplatePreview(
+    template: StampTemplate,
+    context: android.content.Context
+): androidx.compose.ui.graphics.ImageBitmap {
     val bitmap = Bitmap.createBitmap(PREVIEW_WIDTH, PREVIEW_HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.drawRect(
@@ -187,7 +198,8 @@ private fun renderTemplatePreview(template: StampTemplate): androidx.compose.ui.
         address = "Jl. Contoh No. 1, Kota",
         code = "ABCDEFGHJK1234",
         template = template,
-        stampTimeMillis = sampleTime
+        stampTimeMillis = sampleTime,
+        iconContext = context
     )
     return bitmap.asImageBitmap()
 }

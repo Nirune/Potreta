@@ -217,7 +217,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 code = code,
                 template = template,
                 stampTimeMillis = stampTime,
-                sourceBitmap = bitmap
+                sourceBitmap = bitmap,
+                iconContext = getApplication()
             )
             return StampSaver.save(
                 context = getApplication(),

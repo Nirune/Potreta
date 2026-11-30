@@ -5,6 +5,7 @@ import android.content.Context
 /** Visual style of the stamp. One choice applies to camera and gallery modes. */
 enum class StampTemplate(val label: String) {
     LIQUID_GLASS("Liquid Glass"),
+    PURE_GLASS("Pure Glass"),
     KLASIK("Klasik");
 
     companion object {

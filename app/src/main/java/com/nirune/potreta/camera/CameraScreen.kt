@@ -528,7 +528,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 address = address,
                 code = PREVIEW_CODE_PLACEHOLDER,
                 template = viewModel.template,
-                stampTimeMillis = stampTime
+                stampTimeMillis = stampTime,
+                iconContext = context
             )
             bitmap.asImageBitmap()
         }

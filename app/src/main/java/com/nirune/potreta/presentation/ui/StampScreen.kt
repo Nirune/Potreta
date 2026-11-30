@@ -93,6 +93,7 @@ import com.nirune.potreta.presentation.viewmodel.StampTimeSource
 import com.nirune.potreta.presentation.viewmodel.StampViewModel
 import com.nirune.potreta.stamp.PhotoMeta
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -166,10 +167,13 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
 
     LaunchedEffect(viewModel.lastSavedUri) {
         val uri = viewModel.lastSavedUri ?: return@LaunchedEffect
-        val result = snackbarHost.showSnackbar(
-            message = "Tersimpan di Pictures/Potreta",
-            actionLabel = "Buka"
-        )
+        // Auto-dismiss after ~2.5 s; a new save cancels this one and replaces it.
+        val result = withTimeoutOrNull(2_500L) {
+            snackbarHost.showSnackbar(
+                message = "Tersimpan di Pictures/Potreta",
+                actionLabel = "Buka"
+            )
+        }
         if (result == SnackbarResult.ActionPerformed) {
             runCatching {
                 context.startActivity(
@@ -184,7 +188,6 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
@@ -197,20 +200,28 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
         bottomBar = { StampelBottomBar(selected = "gallery", onSelectCamera = onOpenCamera) },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            PreviewArea(
-                viewModel = viewModel,
-                onPick = { picker.launch(arrayOf("image/*")) },
-                onAddPhotos = { addPicker.launch(arrayOf("image/*")) },
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)
-            )
-            ControlPanel(
-                viewModel = viewModel,
-                onEditAddress = { showAddressSheet = true },
-                onEditTime = {
-                    showTimeSheet = true
-                },
-                onEditTemplate = { showTemplateSheet = true }
+        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                PreviewArea(
+                    viewModel = viewModel,
+                    onPick = { picker.launch(arrayOf("image/*")) },
+                    onAddPhotos = { addPicker.launch(arrayOf("image/*")) },
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)
+                )
+                ControlPanel(
+                    viewModel = viewModel,
+                    onEditAddress = { showAddressSheet = true },
+                    onEditTime = {
+                        showTimeSheet = true
+                    },
+                    onEditTemplate = { showTemplateSheet = true }
+                )
+            }
+            // Floating above the content, below the top bar, so the save button
+            // and controls stay tappable while the message is visible.
+            SnackbarHost(
+                hostState = snackbarHost,
+                modifier = Modifier.align(Alignment.TopCenter)
             )
         }
     }

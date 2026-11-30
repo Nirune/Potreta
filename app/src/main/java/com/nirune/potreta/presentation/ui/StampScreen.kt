@@ -9,7 +9,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +25,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Divider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -69,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +87,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import com.nirune.potreta.R
+import com.nirune.potreta.presentation.viewmodel.StampAddressSource
 import com.nirune.potreta.presentation.viewmodel.StampTimeSource
 import com.nirune.potreta.presentation.viewmodel.StampViewModel
 import com.nirune.potreta.stamp.PhotoMeta
@@ -98,6 +106,11 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris -> viewModel.onPicked(uris) }
+
+    // Same contract as "Ganti" (multi-select SAF), but appends to the selection.
+    val addPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> viewModel.addPhotos(uris) }
 
     val permissionRequest = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -128,7 +141,14 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
         }
     }
 
-    LaunchedEffect(viewModel.showAddress, viewModel.manualAddress) {
+    LaunchedEffect(
+        viewModel.previewUri,
+        viewModel.showAddress,
+        viewModel.effectiveManualAddress,
+        viewModel.effectiveManualTime,
+        viewModel.addressSourceMode,
+        viewModel.activeTimeSource
+    ) {
         delay(300)
         viewModel.refreshPreview()
     }
@@ -178,6 +198,7 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
             PreviewArea(
                 viewModel = viewModel,
                 onPick = { picker.launch(arrayOf("image/*")) },
+                onAddPhotos = { addPicker.launch(arrayOf("image/*")) },
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)
             )
             ControlPanel(
@@ -193,10 +214,9 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     if (showAddressSheet) {
         AddressSheet(
             showAddress = viewModel.showAddress,
-            manualAddress = viewModel.effectiveManualAddress,
-            hasManualOverride = viewModel.currentAddressOverride != null,
-            canApplyToAll = viewModel.selectedCount > 1,
             initialSource = viewModel.addressSourceMode,
+            manualAddress = viewModel.effectiveManualAddress,
+            canApplyToAll = viewModel.selectedCount > 1,
             onShowAddressChanged = viewModel::onShowAddressChanged,
             onConfirm = { source, text, applyToAll ->
                 viewModel.onAddressSheetConfirm(source, text, applyToAll)
@@ -208,9 +228,8 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
 
     if (showTimeSheet) {
         TimeSheet(
-            source = viewModel.timeSource,
+            source = viewModel.activeTimeSource,
             manualTime = viewModel.effectiveManualTime,
-            hasOverride = viewModel.currentTimeOverride != null,
             canApplyToAll = viewModel.selectedCount > 1,
             onConfirm = { source, millis, applyToAll ->
                 viewModel.onTimeSheetConfirm(source, millis, applyToAll)
@@ -225,6 +244,7 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
 private fun PreviewArea(
     viewModel: StampViewModel,
     onPick: () -> Unit,
+    onAddPhotos: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val preview = viewModel.preview
@@ -276,35 +296,49 @@ private fun PreviewArea(
             }
         }
 
-        if (viewModel.selectedCount > 1) {
-            ThumbnailStrip(viewModel = viewModel)
+        if (viewModel.selectedCount > 0) {
+            ThumbnailStrip(
+                viewModel = viewModel,
+                onAdd = onAddPhotos
+            )
         }
     }
 }
 
 @Composable
-private fun ThumbnailStrip(viewModel: StampViewModel) {
+private fun ThumbnailStrip(viewModel: StampViewModel, onAdd: () -> Unit) {
     val version = viewModel.thumbnailVersion
-    Row(
+    val listState = rememberLazyListState()
+    // Keep the active thumbnail visible whenever the active photo changes.
+    LaunchedEffect(viewModel.previewIndex) {
+        if (viewModel.previewIndex >= 0) listState.animateScrollToItem(viewModel.previewIndex + 1)
+    }
+    LazyRow(
+        state = listState,
         modifier = Modifier
             .padding(top = 8.dp)
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "${viewModel.previewIndex + 1}/${viewModel.selectedCount}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 4.dp)
-        )
-        repeat(viewModel.selectedCount) { index ->
+        item {
+            Text(
+                text = "${viewModel.previewIndex + 1}/${viewModel.selectedCount}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 4.dp)
+            )
+        }
+        items(
+            count = viewModel.selectedCount,
+            key = { index -> viewModel.uriAt(index) ?: index }
+        ) { index ->
+            val uri = viewModel.uriAt(index) ?: return@items
             val thumb = if (version >= 0) viewModel.thumbnailAt(index) else null
             val selected = index == viewModel.previewIndex
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(72.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .border(
@@ -327,6 +361,49 @@ private fun ThumbnailStrip(viewModel: StampViewModel) {
                         contentScale = ContentScale.Crop
                     )
                 }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(24.dp)
+                        .clickable { viewModel.removePhoto(uri) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Buang foto",
+                            modifier = Modifier.size(12.dp),
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .clickable(onClick = onAdd),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Tambah foto",
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -335,8 +412,8 @@ private fun ThumbnailStrip(viewModel: StampViewModel) {
 private fun addressCardValue(viewModel: StampViewModel): String =
     when {
         !viewModel.showAddress -> "Mati"
-        viewModel.effectiveManualAddress.isNotBlank() -> "Manual"
-        viewModel.useLiveLocation -> "Lokasi sekarang"
+        viewModel.addressSourceMode == StampAddressSource.MANUAL -> "Manual"
+        viewModel.addressSourceMode == StampAddressSource.LIVE -> "Lokasi sekarang"
         else -> "Dari foto"
     }
 
@@ -418,7 +495,7 @@ private fun ControlPanel(
             SettingsCard(
                 modifier = Modifier.weight(1f),
                 label = "Waktu",
-                value = when (viewModel.timeSource) {
+                value = when (viewModel.activeTimeSource) {
                     StampTimeSource.PHOTO -> "Dari foto"
                     StampTimeSource.NOW -> "Sekarang"
                     StampTimeSource.MANUAL -> PhotoMeta.shortDateTimeText(
@@ -432,8 +509,8 @@ private fun ControlPanel(
         }
 
         val addressNotFromPhoto = viewModel.showAddress &&
-            (viewModel.useLiveLocation || viewModel.effectiveManualAddress.isNotBlank())
-        val timeNotFromPhoto = viewModel.timeSource != StampTimeSource.PHOTO
+            viewModel.addressSourceMode != StampAddressSource.PHOTO
+        val timeNotFromPhoto = viewModel.activeTimeSource != StampTimeSource.PHOTO
         val helperText = when {
             addressNotFromPhoto && timeNotFromPhoto ->
                 "Waktu dan alamat stempel bukan dari foto"
@@ -455,12 +532,9 @@ private fun ControlPanel(
                 color = MaterialTheme.colorScheme.tertiary
             )
         }
-        if (viewModel.showAddress &&
-            viewModel.addressUnavailable &&
-            viewModel.effectiveManualAddress.isBlank()
-        ) {
+        viewModel.addressMessage?.let { message ->
             Text(
-                text = stringResource(R.string.no_auto_address),
+                text = message,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -491,17 +565,17 @@ private fun ControlPanel(
 @Composable
 private fun AddressSheet(
     showAddress: Boolean,
+    initialSource: StampAddressSource,
     manualAddress: String,
-    hasManualOverride: Boolean,
     canApplyToAll: Boolean,
-    initialSource: String,
     onShowAddressChanged: (Boolean) -> Unit,
-    onConfirm: (source: String, manualText: String, applyToAll: Boolean) -> Unit,
+    onConfirm: (source: StampAddressSource, manualText: String, applyToAll: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var addressSource by rememberSaveable { mutableStateOf(initialSource) }
+    var addressSource by rememberSaveable { mutableStateOf(initialSource.name) }
     var manualDraft by rememberSaveable { mutableStateOf(manualAddress) }
-    var applyAll by rememberSaveable { mutableStateOf(!hasManualOverride) }
+    var applyAll by rememberSaveable { mutableStateOf(false) }
+    val selectedSource = StampAddressSource.valueOf(addressSource)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -543,25 +617,25 @@ private fun AddressSheet(
                 AddressOptionRow(
                     label = "Dari GPS foto",
                     helper = "Koordinat dari data foto",
-                    selected = addressSource == "photo",
+                    selected = selectedSource == StampAddressSource.PHOTO,
                     enabled = showAddress,
-                    onClick = { addressSource = "photo" }
+                    onClick = { addressSource = StampAddressSource.PHOTO.name }
                 )
                 AddressOptionRow(
                     label = "Lokasi saat ini",
                     helper = "Lokasi HP sekarang, bukan lokasi foto diambil",
-                    selected = addressSource == "live",
+                    selected = selectedSource == StampAddressSource.LIVE,
                     enabled = showAddress,
-                    onClick = { addressSource = "live" }
+                    onClick = { addressSource = StampAddressSource.LIVE.name }
                 )
                 AddressOptionRow(
                     label = "Manual",
                     helper = "Isi alamat sendiri",
-                    selected = addressSource == "manual",
+                    selected = selectedSource == StampAddressSource.MANUAL,
                     enabled = showAddress,
-                    onClick = { addressSource = "manual" }
+                    onClick = { addressSource = StampAddressSource.MANUAL.name }
                 )
-                if (addressSource == "manual") {
+                if (selectedSource == StampAddressSource.MANUAL) {
                     OutlinedTextField(
                         value = manualDraft,
                         onValueChange = { manualDraft = it },
@@ -570,28 +644,28 @@ private fun AddressSheet(
                         minLines = 1,
                         maxLines = 3
                     )
-                    if (canApplyToAll) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = applyAll,
-                                onCheckedChange = { applyAll = it },
-                                enabled = showAddress
-                            )
-                            Text(
-                                text = "Terapkan ke semua foto",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                }
+                if (canApplyToAll) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = applyAll,
+                            onCheckedChange = { applyAll = it },
+                            enabled = showAddress
+                        )
+                        Text(
+                            text = "Terapkan ke semua foto",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
                 Button(
                     onClick = {
                         onConfirm(
-                            addressSource,
+                            selectedSource,
                             manualDraft,
                             if (canApplyToAll) applyAll else true
                         )
@@ -650,7 +724,6 @@ private fun AddressOptionRow(
 private fun TimeSheet(
     source: StampTimeSource,
     manualTime: Long,
-    hasOverride: Boolean,
     canApplyToAll: Boolean,
     onConfirm: (StampTimeSource, Long, Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -659,7 +732,7 @@ private fun TimeSheet(
     var showTimePicker by remember { mutableStateOf(false) }
     var draftSource by rememberSaveable { mutableStateOf(source.name) }
     var draftTime by rememberSaveable { mutableStateOf(manualTime) }
-    var applyAll by rememberSaveable { mutableStateOf(!hasOverride) }
+    var applyAll by rememberSaveable { mutableStateOf(false) }
     val selectedSource = StampTimeSource.valueOf(draftSource)
 
     ModalBottomSheet(
@@ -714,23 +787,23 @@ private fun TimeSheet(
                         onClick = { showTimePicker = true }
                     )
                 }
-                if (canApplyToAll) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = applyAll,
-                            onCheckedChange = { applyAll = it }
-                        )
-                        Text(
-                            text = "Terapkan ke semua foto",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+            }
+            if (canApplyToAll) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = applyAll,
+                        onCheckedChange = { applyAll = it }
+                    )
+                    Text(
+                        text = "Terapkan ke semua foto",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
             Button(

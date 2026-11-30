@@ -29,16 +29,30 @@ import kotlinx.coroutines.withContext
 
 enum class StampTimeSource { PHOTO, NOW, MANUAL }
 
+enum class StampAddressSource { PHOTO, LIVE, MANUAL }
+
+/** What the address line under the cards should say about the active photo. */
+enum class AddressUiState { OK, LOADING, NO_GPS, GEOCODE_FAILED, LIVE_PENDING, LIVE_FAILED }
+
 class StampViewModel(application: Application) : AndroidViewModel(application) {
 
-    data class PreparedPhoto(val code: String, val takenAt: Long, val autoAddress: String?)
+    data class PreparedPhoto(val code: String, val takenAt: Long, val gps: DoubleArray?)
     data class Progress(val done: Int, val total: Int)
+
+    /**
+     * Settings pinned to one photo (keyed by Uri). A null field falls back to the
+     * batch default, so a photo only differs where the user changed it.
+     */
+    private data class PhotoOverride(
+        val addressSource: StampAddressSource? = null,
+        val manualAddress: String? = null,
+        val timeSource: StampTimeSource? = null,
+        val manualTime: Long? = null
+    )
 
     var selectedCount by mutableStateOf(0)
         private set
     var showAddress by mutableStateOf(true)
-        private set
-    var manualAddress by mutableStateOf("")
         private set
     var preview by mutableStateOf<ImageBitmap?>(null)
         private set
@@ -47,8 +61,6 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     var progress by mutableStateOf<Progress?>(null)
         private set
     var isSaving by mutableStateOf(false)
-        private set
-    var addressUnavailable by mutableStateOf(false)
         private set
     var useLiveLocation by mutableStateOf(false)
         private set
@@ -66,58 +78,86 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var manualTime by mutableStateOf(0L)
         private set
+    var manualAddress by mutableStateOf("")
+        private set
     var clockMillis by mutableStateOf(System.currentTimeMillis())
         private set
+    var addressState by mutableStateOf(AddressUiState.OK)
+        private set
 
-    private var timeOverrides by mutableStateOf<Map<Uri, Long>>(emptyMap())
-    private var addressOverrides by mutableStateOf<Map<Uri, String>>(emptyMap())
-
-    val currentTimeOverride: Long? get() = previewUri?.let { timeOverrides[it] }
-    val currentAddressOverride: String? get() = previewUri?.let { addressOverrides[it] }
-
-    val effectiveManualTime: Long
-        get() {
-            val base = if (timeSource == StampTimeSource.MANUAL) {
-                currentTimeOverride ?: manualTime
-            } else {
-                manualTime
-            }
-            if (base > 0L) return base
-            return prepared?.takenAt ?: System.currentTimeMillis()
-        }
-
-    val effectiveManualAddress: String
-        get() = currentAddressOverride ?: manualAddress
-
-    val addressSourceMode: String
-        get() = when {
-            useLiveLocation -> "live"
-            effectiveManualAddress.isNotBlank() -> "manual"
-            else -> "photo"
-        }
+    private var overrides by mutableStateOf<Map<Uri, PhotoOverride>>(emptyMap())
 
     private var liveJob: Job? = null
 
     private var selected: List<Uri> = emptyList()
-    private val thumbnails = mutableMapOf<Int, ImageBitmap>()
+    private val thumbnails = mutableMapOf<Uri, ImageBitmap>()
     var thumbnailVersion by mutableStateOf(0)
         private set
     private var prepared: PreparedPhoto? = null
     private var previewBase: Bitmap? = null
     private var previewJob: Job? = null
     private val geocodeCache = HashMap<String, String?>()
+    /** Present means resolution was attempted; the value may be null (failed). */
+    private val autoAddresses = mutableMapOf<Uri, String?>()
+
+    // Batch defaults, used by any photo without its own override.
+    private val defaultAddressSource: StampAddressSource
+        get() = when {
+            useLiveLocation -> StampAddressSource.LIVE
+            manualAddress.isNotBlank() -> StampAddressSource.MANUAL
+            else -> StampAddressSource.PHOTO
+        }
+
+    fun addressSourceFor(uri: Uri?): StampAddressSource =
+        uri?.let { overrides[it]?.addressSource } ?: defaultAddressSource
+
+    fun manualAddressFor(uri: Uri?): String =
+        if (addressSourceFor(uri) == StampAddressSource.MANUAL) {
+            uri?.let { overrides[it]?.manualAddress } ?: manualAddress
+        } else {
+            ""
+        }
+
+    fun timeSourceFor(uri: Uri?): StampTimeSource =
+        uri?.let { overrides[it]?.timeSource } ?: timeSource
+
+    fun manualTimeFor(uri: Uri?): Long =
+        uri?.let { overrides[it]?.manualTime } ?: manualTime
+
+    // Values of the active photo, as shown in the cards and the sheets.
+    val addressSourceMode: StampAddressSource get() = addressSourceFor(previewUri)
+    val effectiveManualAddress: String get() = manualAddressFor(previewUri)
+    val activeTimeSource: StampTimeSource get() = timeSourceFor(previewUri)
+    val effectiveManualTime: Long
+        get() {
+            val base = manualTimeFor(previewUri)
+            if (base > 0L) return base
+            return prepared?.takenAt ?: System.currentTimeMillis()
+        }
+
+    /** Error/status line under the cards, derived from the active photo only. */
+    val addressMessage: String?
+        get() {
+            if (!showAddress) return null
+            return when (addressState) {
+                AddressUiState.NO_GPS -> "Foto ini tidak punya data GPS. Isi alamat manual."
+                AddressUiState.GEOCODE_FAILED ->
+                    "Alamat dari GPS foto belum bisa diambil. Isi alamat manual."
+                AddressUiState.LOADING -> "Mengambil alamat dari GPS foto..."
+                else -> null
+            }
+        }
 
     fun onPicked(uris: List<Uri>) {
         if (uris.isEmpty()) return
         val context = getApplication<Application>()
         uris.forEach { PhotoUris.persistReadPermission(context, it) }
-        val keep = uris.toSet()
-        timeOverrides = timeOverrides.filterKeys { it in keep }
-        addressOverrides = addressOverrides.filterKeys { it in keep }
         selected = uris
         selectedCount = uris.size
         previewIndex = 0
         previewUri = uris.first()
+        overrides = emptyMap()
+        autoAddresses.clear()
         thumbnails.clear()
         thumbnailVersion++
         status = null
@@ -128,6 +168,28 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         loadThumbnails(uris)
     }
 
+    /**
+     * Appends newly picked photos to the existing selection without touching the
+     * current order or per-photo overrides. Duplicates are skipped. The active
+     * photo becomes the first newly added one; new photos use the defaults.
+     */
+    fun addPhotos(uris: List<Uri>) {
+        if (uris.isEmpty() || isSaving) return
+        val existing = selected.toSet()
+        val fresh = uris.distinct().filter { it !in existing }
+        if (fresh.isEmpty()) return
+        val context = getApplication<Application>()
+        fresh.forEach { PhotoUris.persistReadPermission(context, it) }
+        val startIndex = selected.size
+        selected = selected + fresh
+        selectedCount = selected.size
+        loadThumbnails(fresh)
+        thumbnailVersion++
+        previewIndex = startIndex
+        previewUri = fresh.first()
+        viewModelScope.launch { loadPreview(fresh.first()) }
+    }
+
     fun selectPreview(index: Int) {
         if (index == previewIndex || index !in selected.indices || isSaving) return
         previewIndex = index
@@ -135,19 +197,76 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { loadPreview(selected[index]) }
     }
 
-    fun thumbnailAt(index: Int): ImageBitmap? = thumbnails[index]
+    fun thumbnailAt(index: Int): ImageBitmap? = selected.getOrNull(index)?.let { thumbnails[it] }
+
+    fun uriAt(index: Int): Uri? = selected.getOrNull(index)
+
+    /**
+     * Drops one photo from the in-app selection. The file itself is untouched.
+     * Active-photo tracking stays Uri-based so the index shift never picks the
+     * wrong preview. Removing the last photo returns the screen to its initial
+     * empty state.
+     */
+    fun removePhoto(uri: Uri) {
+        if (isSaving) return
+        val index = selected.indexOf(uri)
+        if (index < 0) return
+        val wasActive = uri == previewUri
+        val remaining = selected.toMutableList().also { it.removeAt(index) }
+        overrides = overrides - uri
+        autoAddresses.remove(uri)
+        thumbnails.remove(uri)
+        thumbnailVersion++
+        if (remaining.isEmpty()) {
+            clearSelection()
+            return
+        }
+        selected = remaining
+        selectedCount = remaining.size
+        if (wasActive) {
+            // Prefer the right neighbour; fall back to the last photo when the
+            // removed one was the end of the list.
+            val nextIndex = index.coerceAtMost(remaining.lastIndex)
+            previewIndex = nextIndex
+            previewUri = remaining[nextIndex]
+            viewModelScope.launch { loadPreview(remaining[nextIndex]) }
+        } else {
+            previewIndex = remaining.indexOf(previewUri)
+        }
+    }
+
+    private fun clearSelection() {
+        previewJob?.cancel()
+        selected = emptyList()
+        selectedCount = 0
+        previewIndex = 0
+        previewUri = null
+        preview = null
+        previewBase = null
+        prepared = null
+        thumbnails.clear()
+        overrides = emptyMap()
+        autoAddresses.clear()
+        addressState = AddressUiState.OK
+        thumbnailVersion++
+        status = null
+        lastSavedUri = null
+        timeSource = StampTimeSource.PHOTO
+        manualTime = 0L
+        onUseLiveLocation(false)
+    }
 
     private fun loadThumbnails(uris: List<Uri>) {
         val context = getApplication<Application>()
         viewModelScope.launch {
-            uris.forEachIndexed { index, uri ->
+            uris.forEach { uri ->
                 val image = withContext(Dispatchers.IO) {
                     runCatching {
                         BitmapLoader.decodePreview(context, uri, 240).asImageBitmap()
                     }.getOrNull()
                 }
-                if (image != null && selected.getOrNull(index) == uri) {
-                    thumbnails[index] = image
+                if (image != null && uri in selected) {
+                    thumbnails[uri] = image
                     thumbnailVersion++
                 }
             }
@@ -157,80 +276,13 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     fun onShowAddressChanged(value: Boolean) {
         if (showAddress == value) return
         showAddress = value
-        addressUnavailable = value && prepared?.autoAddress == null
-        refreshPreview()
-    }
-
-    fun onManualAddressChanged(value: String) {
-        manualAddress = value
-    }
-
-    fun onTimeSheetOpened() {
-        if (timeSource != StampTimeSource.MANUAL) {
-            manualTime = prepared?.takenAt ?: System.currentTimeMillis()
-        }
-    }
-
-    fun onTimeSourceChanged(source: StampTimeSource) {
-        if (timeSource == source) return
-        timeSource = source
-        if (source == StampTimeSource.NOW) clockMillis = System.currentTimeMillis()
-        refreshPreview()
-    }
-
-    fun onManualTimeChanged(millis: Long) {
-        manualTime = millis
-        if (timeSource == StampTimeSource.MANUAL) refreshPreview()
-    }
-
-    fun onTimeSheetConfirm(source: StampTimeSource, millis: Long, applyToAll: Boolean) {
-        timeSource = source
-        if (source == StampTimeSource.MANUAL) {
-            if (applyToAll || selected.size <= 1 || previewUri == null) {
-                manualTime = millis
-                timeOverrides = emptyMap()
-            } else {
-                previewUri?.let { timeOverrides = timeOverrides + (it to millis) }
-            }
-        } else {
-            timeOverrides = emptyMap()
-            if (source == StampTimeSource.NOW) clockMillis = System.currentTimeMillis()
-        }
-        refreshPreview()
-    }
-
-    fun onAddressSheetConfirm(source: String, text: String, applyToAll: Boolean) {
-        when (source) {
-            "live" -> {
-                manualAddress = ""
-                addressOverrides = emptyMap()
-                onUseLiveLocation(true)
-            }
-            "manual" -> {
-                onUseLiveLocation(false)
-                if (applyToAll || selected.size <= 1 || previewUri == null) {
-                    manualAddress = text
-                    addressOverrides = emptyMap()
-                } else {
-                    previewUri?.let { addressOverrides = addressOverrides + (it to text) }
-                }
-            }
-            else -> {
-                manualAddress = ""
-                addressOverrides = emptyMap()
-                onUseLiveLocation(false)
-            }
-        }
-        addressUnavailable = showAddress &&
-            prepared?.autoAddress == null &&
-            liveAddress.isNullOrBlank() &&
-            effectiveManualAddress.isBlank()
+        refreshAddressState()
         refreshPreview()
     }
 
     fun tickClock() {
         clockMillis = System.currentTimeMillis()
-        if (timeSource == StampTimeSource.NOW) refreshPreview()
+        if (timeSourceFor(previewUri) == StampTimeSource.NOW) refreshPreview()
     }
 
     fun onUseLiveLocation(enabled: Boolean) {
@@ -240,6 +292,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
             liveJob?.cancel()
             liveAddress = null
             liveStatus = null
+            refreshAddressState()
             refreshPreview()
             return
         }
@@ -271,27 +324,82 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     private fun startLiveLocationFetch() {
         liveJob?.cancel()
         liveJob = viewModelScope.launch {
-            val context = getApplication<Application>()
             liveStatus = "Mengambil lokasi perangkat..."
-            val coordinates = withContext(Dispatchers.IO) {
-                runCatching { LocationProvider.currentLocation(context) }.getOrNull()
-            }
-            if (coordinates == null) {
-                liveStatus = "Lokasi perangkat gagal diambil. Isi alamat manual."
-                return@launch
-            }
-            val address = withContext(Dispatchers.IO) {
-                runCatching {
-                    AddressResolver.resolve(context, coordinates[0], coordinates[1])
-                }.getOrNull()
-            }
+            val address = fetchLiveAddress()
             liveAddress = address
             liveStatus = if (address.isNullOrBlank()) {
-                "Alamat dari lokasi tidak tersedia. Isi alamat manual."
+                "Lokasi saat ini tidak bisa diambil. Isi alamat manual."
             } else {
                 null
             }
+            refreshAddressState()
             refreshPreview()
+        }
+    }
+
+    private suspend fun fetchLiveAddress(): String? {
+        val context = getApplication<Application>()
+        val coordinates = withContext(Dispatchers.IO) {
+            runCatching { LocationProvider.currentLocation(context) }.getOrNull()
+        } ?: return null
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                AddressResolver.resolve(context, coordinates[0], coordinates[1])
+            }.getOrNull()
+        }
+    }
+
+    /**
+     * Re-evaluates the address state of the active photo and resolves its GPS
+     * address lazily. Cached results are reused; a failed resolve is retried the
+     * next time the photo is shown or saved.
+     */
+    private fun refreshAddressState() {
+        val uri = previewUri ?: run {
+            addressState = AddressUiState.OK
+            return
+        }
+        when (addressSourceFor(uri)) {
+            StampAddressSource.MANUAL -> addressState = AddressUiState.OK
+            StampAddressSource.LIVE -> addressState = when {
+                liveAddress != null -> AddressUiState.OK
+                liveStatus != null -> AddressUiState.LIVE_FAILED
+                else -> {
+                    // Never attempted for this batch; fetch once now.
+                    addressState = AddressUiState.LIVE_PENDING
+                    startLiveLocationFetch()
+                    AddressUiState.LIVE_PENDING
+                }
+            }
+            StampAddressSource.PHOTO -> {
+                val info = prepared
+                if (info == null) {
+                    addressState = AddressUiState.LOADING
+                } else if (info.gps == null) {
+                    addressState = AddressUiState.NO_GPS
+                } else if (autoAddresses[uri] != null) {
+                    addressState = AddressUiState.OK
+                } else {
+                    addressState = AddressUiState.LOADING
+                    val coords = info.gps
+                    viewModelScope.launch {
+                        val resolved = withContext(Dispatchers.IO) {
+                            runCatching {
+                                AddressResolver.resolve(getApplication(), coords[0], coords[1])
+                            }.getOrNull()
+                        }
+                        autoAddresses[uri] = resolved
+                        if (previewUri == uri) {
+                            addressState = if (resolved != null) {
+                                AddressUiState.OK
+                            } else {
+                                AddressUiState.GEOCODE_FAILED
+                            }
+                            refreshPreview()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -299,7 +407,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         val base = previewBase
         val info = prepared
         if (base == null || info == null) return
-        val stampTime = stampTimeFor(info, clockMillis)
+        val stampTime = stampTimeFor(info, clockMillis, previewUri)
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             val image = withContext(Dispatchers.Default) {
@@ -317,15 +425,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         if (isSaving || selected.isEmpty()) return
         val context = getApplication<Application>()
         val targets = selected
-        // Snapshot the time choice so one batch always uses one instant.
-        val source = timeSource
         val batchNow = System.currentTimeMillis()
-        val sourceLabel = when (source) {
-            StampTimeSource.PHOTO -> "foto"
-            StampTimeSource.NOW -> "sekarang"
-            StampTimeSource.MANUAL -> "manual"
-        }
-        val userComment = "Stamped manually by Potreta; stamp time source: $sourceLabel"
         isSaving = true
         status = null
         viewModelScope.launch {
@@ -337,8 +437,13 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                 val outcome = withContext(Dispatchers.IO) {
                     runCatching {
                         val info = preparePhoto(context, uri)
-                        val address = addressFor(info, uri)
-                        val stampTime = stampTimeFor(info, batchNow, uri, source)
+                        val address = resolveAddressForSave(context, uri, info)
+                        val stampTime = stampTimeFor(info, batchNow, uri)
+                        val sourceLabel = when (timeSourceFor(uri)) {
+                            StampTimeSource.PHOTO -> "foto"
+                            StampTimeSource.NOW -> "sekarang"
+                            StampTimeSource.MANUAL -> "manual"
+                        }
                         val bitmap = BitmapLoader.decodeFull(context, uri)
                         try {
                             OverlayRenderer.draw(
@@ -355,7 +460,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                                 bitmap = bitmap,
                                 takenAt = info.takenAt,
                                 code = info.code,
-                                userComment = userComment
+                                userComment =
+                                    "Stamped manually by Potreta; stamp time source: $sourceLabel"
                             )
                         } finally {
                             bitmap.recycle()
@@ -387,6 +493,34 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         lastSavedUri = null
     }
 
+    /**
+     * Effective address for one photo. GPS addresses resolve sequentially here,
+     * so a batch never hits Nominatim in parallel.
+     */
+    private suspend fun resolveAddressForSave(
+        context: Application,
+        uri: Uri,
+        info: PreparedPhoto
+    ): String? {
+        return when (addressSourceFor(uri)) {
+            StampAddressSource.MANUAL -> manualAddressFor(uri).trim().ifBlank { null }
+            StampAddressSource.LIVE -> {
+                var address = liveAddress
+                if (address == null) address = fetchLiveAddress()
+                address?.takeIf { it.isNotBlank() }
+            }
+            StampAddressSource.PHOTO -> {
+                val gps = info.gps ?: return null
+                autoAddresses[uri]?.let { return it.ifBlank { null } }
+                val resolved = withContext(Dispatchers.IO) {
+                    runCatching { AddressResolver.resolve(context, gps[0], gps[1]) }.getOrNull()
+                }
+                autoAddresses[uri] = resolved
+                resolved?.takeIf { it.isNotBlank() }
+            }
+        }
+    }
+
     private suspend fun loadPreview(uri: Uri) {
         val context = getApplication<Application>()
         previewJob?.cancel()
@@ -394,6 +528,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         previewBase = null
         prepared = null
         preview = null
+        addressState = AddressUiState.LOADING
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val info = preparePhoto(context, uri)
@@ -404,8 +539,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         result.onSuccess { (info, bitmap) ->
             prepared = info
             previewBase = bitmap
-            addressUnavailable = showAddress && info.autoAddress == null && liveAddress.isNullOrBlank()
             refreshPreview()
+            refreshAddressState()
         }.onFailure {
             status = it.message?.takeIf { message -> message.isNotBlank() }
                 ?: "Gagal membaca foto"
@@ -413,7 +548,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun drawStamp(bitmap: Bitmap, info: PreparedPhoto, stampTime: Long) {
-        val address = addressFor(info, previewUri)
+        val address = addressFor(previewUri)
         OverlayRenderer.draw(
             canvas = Canvas(bitmap),
             width = bitmap.width,
@@ -425,42 +560,81 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun stampTimeFor(
-        info: PreparedPhoto,
-        now: Long,
-        uri: Uri? = previewUri,
-        source: StampTimeSource = timeSource
-    ): Long = when (source) {
-        StampTimeSource.PHOTO -> info.takenAt
-        StampTimeSource.NOW -> now
-        StampTimeSource.MANUAL -> {
-            val manual = uri?.let { timeOverrides[it] } ?: manualTime
-            manual.takeIf { it > 0L } ?: info.takenAt
+    private fun stampTimeFor(info: PreparedPhoto, now: Long, uri: Uri?): Long =
+        when (timeSourceFor(uri)) {
+            StampTimeSource.PHOTO -> info.takenAt
+            StampTimeSource.NOW -> now
+            StampTimeSource.MANUAL -> manualTimeFor(uri).takeIf { it > 0L } ?: info.takenAt
         }
-    }
 
-    private fun addressFor(info: PreparedPhoto, uri: Uri? = previewUri): String? {
-        val manual = (uri?.let { addressOverrides[it] } ?: manualAddress).trim()
-        if (manual.isNotEmpty()) return manual
-        if (useLiveLocation) {
-            liveAddress?.takeIf { it.isNotBlank() }?.let { return it }
+    private fun addressFor(uri: Uri?): String? =
+        when (addressSourceFor(uri)) {
+            StampAddressSource.MANUAL -> manualAddressFor(uri).trim().ifBlank { null }
+            StampAddressSource.LIVE -> liveAddress?.takeIf { it.isNotBlank() }
+            StampAddressSource.PHOTO -> autoAddresses[uri]?.takeIf { it.isNotBlank() }
         }
-        return info.autoAddress?.takeIf { it.isNotBlank() }
-    }
 
+    /**
+     * Reads metadata and GPS coordinates only; geocoding happens lazily per photo
+     * so Nominatim is not hit for photos nobody looks at.
+     */
     private suspend fun preparePhoto(context: Application, uri: Uri): PreparedPhoto {
         val code = PhotoCode.of(context, uri)
         val takenAt = PhotoMeta.takenAt(context, uri)
-        val autoAddress = PhotoMeta.location(context, uri)?.let { coordinates ->
-            val key = "%.5f,%.5f".format(coordinates[0], coordinates[1])
-            if (geocodeCache.containsKey(key)) {
-                geocodeCache[key]
-            } else {
-                val resolved = AddressResolver.resolve(context, coordinates[0], coordinates[1])
-                geocodeCache[key] = resolved
-                resolved
+        val gps = PhotoMeta.location(context, uri)
+        return PreparedPhoto(code, takenAt, gps)
+    }
+
+    fun onAddressSheetConfirm(
+        source: StampAddressSource,
+        text: String,
+        applyToAll: Boolean
+    ) {
+        val uri = previewUri
+        if (applyToAll || selected.size <= 1 || uri == null) {
+            // Becomes the batch default; per-photo address settings are dropped.
+            when (source) {
+                StampAddressSource.LIVE -> {
+                    manualAddress = ""
+                    onUseLiveLocation(true)
+                }
+                StampAddressSource.MANUAL -> {
+                    onUseLiveLocation(false)
+                    manualAddress = text
+                }
+                StampAddressSource.PHOTO -> {
+                    onUseLiveLocation(false)
+                    manualAddress = ""
+                }
             }
+            overrides = overrides.mapValues { (_, value) ->
+                value.copy(addressSource = null, manualAddress = null)
+            }
+        } else {
+            overrides = overrides + (uri to (overrides[uri] ?: PhotoOverride()).copy(
+                addressSource = source,
+                manualAddress = if (source == StampAddressSource.MANUAL) text else null
+            ))
         }
-        return PreparedPhoto(code, takenAt, autoAddress)
+        refreshAddressState()
+        refreshPreview()
+    }
+
+    fun onTimeSheetConfirm(source: StampTimeSource, millis: Long, applyToAll: Boolean) {
+        val uri = previewUri
+        if (applyToAll || selected.size <= 1 || uri == null) {
+            timeSource = source
+            manualTime = if (source == StampTimeSource.MANUAL) millis else 0L
+            if (source == StampTimeSource.NOW) clockMillis = System.currentTimeMillis()
+            overrides = overrides.mapValues { (_, value) ->
+                value.copy(timeSource = null, manualTime = null)
+            }
+        } else {
+            overrides = overrides + (uri to (overrides[uri] ?: PhotoOverride()).copy(
+                timeSource = source,
+                manualTime = if (source == StampTimeSource.MANUAL) millis else null
+            ))
+        }
+        refreshPreview()
     }
 }

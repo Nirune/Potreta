@@ -110,6 +110,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.nirune.potreta.R
+import com.nirune.potreta.presentation.ui.ProvideTextToolbar
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoMeta
 import kotlinx.coroutines.Dispatchers
@@ -1176,47 +1177,49 @@ private fun CameraAddressSheet(
         ),
         containerColor = MaterialTheme.colorScheme.surfaceVariant
     ) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = "Alamat dan opsi",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            OutlinedTextField(
-                value = manualAddress,
-                onValueChange = onManualAddressChanged,
-                label = { Text("Alamat manual (opsional)") },
-                supportingText = { Text("Kosongkan untuk pakai alamat dari GPS") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 1,
-                maxLines = 3
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+        ProvideTextToolbar {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Simpan koordinat di EXIF",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f)
+                    text = "Alamat dan opsi",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Switch(
-                    checked = saveCoordinates,
-                    onCheckedChange = onSaveCoordinatesChanged
+                OutlinedTextField(
+                    value = manualAddress,
+                    onValueChange = onManualAddressChanged,
+                    label = { Text("Alamat manual (opsional)") },
+                    supportingText = { Text("Kosongkan untuk pakai alamat dari GPS") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 1,
+                    maxLines = 3
                 )
-            }
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text("Selesai")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Simpan koordinat di EXIF",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = saveCoordinates,
+                        onCheckedChange = onSaveCoordinatesChanged
+                    )
+                }
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text("Selesai")
+                }
             }
         }
     }

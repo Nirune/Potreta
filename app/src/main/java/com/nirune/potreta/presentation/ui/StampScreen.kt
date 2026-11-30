@@ -508,97 +508,99 @@ private fun AddressSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceVariant
     ) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = "Alamat",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        ProvideTextToolbar {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Switch(
-                    checked = showAddress,
-                    onCheckedChange = { onShowAddressChanged(it) },
-                    enabled = true
-                )
                 Text(
-                    text = "Tampilkan alamat",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = "Alamat",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
-            }
-            Divider()
-
-            AddressOptionRow(
-                label = "Dari GPS foto",
-                helper = "Koordinat dari data foto",
-                selected = addressSource == "photo",
-                enabled = showAddress,
-                onClick = { addressSource = "photo" }
-            )
-            AddressOptionRow(
-                label = "Lokasi saat ini",
-                helper = "Lokasi HP sekarang, bukan lokasi foto diambil",
-                selected = addressSource == "live",
-                enabled = showAddress,
-                onClick = { addressSource = "live" }
-            )
-            AddressOptionRow(
-                label = "Manual",
-                helper = "Isi alamat sendiri",
-                selected = addressSource == "manual",
-                enabled = showAddress,
-                onClick = { addressSource = "manual" }
-            )
-            if (addressSource == "manual") {
-                OutlinedTextField(
-                    value = manualDraft,
-                    onValueChange = { manualDraft = it },
-                    label = { Text("Alamat") },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    minLines = 1,
-                    maxLines = 3
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(
+                        checked = showAddress,
+                        onCheckedChange = { onShowAddressChanged(it) },
+                        enabled = true
+                    )
+                    Text(
+                        text = "Tampilkan alamat",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Divider()
+
+                AddressOptionRow(
+                    label = "Dari GPS foto",
+                    helper = "Koordinat dari data foto",
+                    selected = addressSource == "photo",
+                    enabled = showAddress,
+                    onClick = { addressSource = "photo" }
                 )
-                if (canApplyToAll) {
-                    Row(
+                AddressOptionRow(
+                    label = "Lokasi saat ini",
+                    helper = "Lokasi HP sekarang, bukan lokasi foto diambil",
+                    selected = addressSource == "live",
+                    enabled = showAddress,
+                    onClick = { addressSource = "live" }
+                )
+                AddressOptionRow(
+                    label = "Manual",
+                    helper = "Isi alamat sendiri",
+                    selected = addressSource == "manual",
+                    enabled = showAddress,
+                    onClick = { addressSource = "manual" }
+                )
+                if (addressSource == "manual") {
+                    OutlinedTextField(
+                        value = manualDraft,
+                        onValueChange = { manualDraft = it },
+                        label = { Text("Alamat") },
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = applyAll,
-                            onCheckedChange = { applyAll = it },
-                            enabled = showAddress
-                        )
-                        Text(
-                            text = "Terapkan ke semua foto",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        minLines = 1,
+                        maxLines = 3
+                    )
+                    if (canApplyToAll) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = applyAll,
+                                onCheckedChange = { applyAll = it },
+                                enabled = showAddress
+                            )
+                            Text(
+                                text = "Terapkan ke semua foto",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
-            }
-            Button(
-                onClick = {
-                    onConfirm(
-                        addressSource,
-                        manualDraft,
-                        if (canApplyToAll) applyAll else true
-                    )
-                },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text("Selesai")
+                Button(
+                    onClick = {
+                        onConfirm(
+                            addressSource,
+                            manualDraft,
+                            if (canApplyToAll) applyAll else true
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text("Selesai")
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ import android.content.Context
 enum class StampTemplate(val label: String) {
     LIQUID_GLASS("Liquid Glass"),
     PURE_GLASS("Pure Glass"),
+    EDITORIAL("Editorial"),
     KLASIK("Klasik");
 
     companion object {

@@ -92,6 +92,19 @@ object OverlayRenderer {
             )
             return
         }
+        if (template == StampTemplate.EDITORIAL) {
+            drawEditorial(
+                canvas = canvas,
+                width = width,
+                height = height,
+                time = time,
+                address = address,
+                code = code,
+                stampTimeMillis = stampTimeMillis,
+                iconContext = iconContext
+            )
+            return
+        }
         val u = resolveScale(width, height, address)
 
         val bottomMargin = minOf(BOTTOM_MARGIN_BASE * u, height * 0.075f)
@@ -830,6 +843,222 @@ object OverlayRenderer {
             cx,
             codeCenter - (codeMetrics.ascent + codeMetrics.descent) / 2f,
             codePaint
+        )
+    }
+
+    private val editorialDayFormat = SimpleDateFormat("EEEE.", Locale("id", "ID"))
+    private val editorialDateFormat = SimpleDateFormat("d MMM yyyy", Locale("id", "ID"))
+
+    // Editorial sizes, in units of u. White monochrome only, thin line accents.
+    private const val ED_TIME_TEXT = 92f
+    private const val ED_DAY_TEXT = 24f
+    private const val ED_DATE_TEXT = 19f
+    private const val ED_ADDR1_TEXT = 20f
+    private const val ED_ADDR2_TEXT = 15f
+    private const val ED_CODE_TEXT = 15f
+    private const val ED_DIVIDER_W = 1.5f
+    private const val ED_DIVIDER_H = 64f
+    private const val ED_ROW_GAP = 26f
+    private const val ED_LINE_GAP = 6f
+    private const val ED_LEFT_LINE = 34f
+    private const val ED_CONTENT_LEFT = 60f
+    private const val ED_TIME_DATE_GAP = 28f
+    private const val ED_PIN_ICON = 24f
+    private const val ED_CAM_ICON = 18f
+    private const val ED_CODE_ROW = 30f
+
+    /** Editorial: big time, thin rules, location, bare code row, bottom arc. */
+    private fun drawEditorial(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        time: String,
+        address: String?,
+        code: String,
+        stampTimeMillis: Long,
+        iconContext: Context?
+    ) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 300f).coerceAtLeast(0.3f)
+        val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
+        val hasAddress = !address.isNullOrBlank()
+        val contentLeft = ED_CONTENT_LEFT * u
+        val gap = ED_ROW_GAP * u
+
+        fun paint(size: Float, alpha: Int, bold: Boolean = false): TextPaint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size * u
+                color = Color.argb(alpha, 255, 255, 255)
+                typeface = if (bold) {
+                    Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                } else {
+                    Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                setShadowLayer(2f * u, 0f, 1f * u, Color.argb(89, 0, 0, 0))
+            }
+
+        val timePaint = paint(ED_TIME_TEXT, 255)
+        val dayPaint = paint(ED_DAY_TEXT, 255, bold = true)
+        val datePaint = paint(ED_DATE_TEXT, 204)
+        val addr1Paint = paint(ED_ADDR1_TEXT, 255)
+        val addr2Paint = paint(ED_ADDR2_TEXT, 191)
+        val codePaint = paint(ED_CODE_TEXT, 230, bold = true)
+
+        val dayLine = if (stampTimeMillis > 0L) editorialDayFormat.format(Date(stampTimeMillis)) else ""
+        val dateLine = if (stampTimeMillis > 0L) editorialDateFormat.format(Date(stampTimeMillis)) else ""
+
+        val timeMetrics = timePaint.fontMetrics
+        val timeHeight = timeMetrics.descent - timeMetrics.ascent
+        val dayMetrics = dayPaint.fontMetrics
+        val dateMetrics = datePaint.fontMetrics
+        val dateColHeight = (dayMetrics.descent - dayMetrics.ascent) +
+            ED_LINE_GAP * u + (dateMetrics.descent - dateMetrics.ascent)
+        val timeBlockHeight = max(timeHeight, dateColHeight)
+
+        // Address: line 1 before the first comma, line 2 the rest.
+        val raw = address?.replace('\n', ' ')?.trim().orEmpty()
+        val comma = raw.indexOf(',')
+        val addrLine1 = if (comma >= 0) raw.substring(0, comma).trim() else raw
+        val addrLine2 = if (comma >= 0) raw.substring(comma + 1).trim().ifBlank { null } else null
+        val pinSize = ED_PIN_ICON * u
+        val pinGap = 30f * u
+        val addrMaxInner = (width - contentLeft - pinSize - pinGap - 30f * u).coerceAtLeast(60f * u)
+        val shownAddr1 = ellipsizeTo(addrLine1, addr1Paint, addrMaxInner)
+        val shownAddr2 = addrLine2?.let { ellipsizeTo(it, addr2Paint, addrMaxInner) }
+        val addrLine1H = -addr1Paint.fontMetrics.ascent + addr1Paint.fontMetrics.descent
+        val addrLine2H = if (shownAddr2 != null) {
+            -addr2Paint.fontMetrics.ascent + addr2Paint.fontMetrics.descent
+        } else {
+            0f
+        }
+        val addrBlockHeight = if (hasAddress) {
+            maxOf(pinSize, addrLine1H + ED_LINE_GAP * u + addrLine2H)
+        } else {
+            0f
+        }
+
+        val camSize = ED_CAM_ICON * u
+        val codeRowHeight = ED_CODE_ROW * u
+        val dividerW = ED_DIVIDER_W * u
+        val timeDateGap = ED_TIME_DATE_GAP * u
+
+        // Content width: the widest element, used for the horizontal rule.
+        val timeBlockWidth = timePaint.measureText(time) + timeDateGap + dividerW + timeDateGap +
+            max(dayPaint.measureText(dayLine), datePaint.measureText(dateLine))
+        val addrBlockWidth = if (hasAddress) {
+            pinSize + pinGap + maxOf(
+                addr1Paint.measureText(shownAddr1),
+                shownAddr2?.let { addr2Paint.measureText(it) } ?: 0f
+            )
+        } else {
+            0f
+        }
+        val codeWidth = camSize + 14f * u + codePaint.measureText(code)
+        val contentWidth = maxOf(timeBlockWidth, addrBlockWidth, codeWidth)
+
+        // Stack from the bottom edge.
+        val bottom = height - bottomMargin
+        val codeCenter = bottom - codeRowHeight / 2f
+        val addrBottom = bottom - codeRowHeight - gap
+        val addrTop = addrBottom - addrBlockHeight
+        val dividerY = addrTop - gap
+        val timeBlockBottom = dividerY - gap
+        val timeBlockTop = timeBlockBottom - timeBlockHeight
+        val leftLineX = ED_LEFT_LINE * u
+
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(179, 255, 255, 255)
+            strokeWidth = 1.2f * u
+            style = Paint.Style.STROKE
+        }
+
+        // Vertical rule on the left, from the time block down to the bottom.
+        canvas.drawLine(
+            leftLineX,
+            timeBlockTop,
+            leftLineX,
+            bottom,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(153, 255, 255, 255)
+                strokeWidth = 1.2f * u
+                style = Paint.Style.STROKE
+            }
+        )
+
+        // A. Time and date, bottom aligned within the time block.
+        val timeBaseline = timeBlockBottom + timeMetrics.descent
+        canvas.drawText(time, contentLeft, timeBaseline, timePaint)
+        val dividerX = contentLeft + timePaint.measureText(time) + timeDateGap
+        val timeCenter = timeBlockTop + timeBlockHeight / 2f
+        canvas.drawLine(
+            dividerX,
+            timeCenter - ED_DIVIDER_H * u / 2f,
+            dividerX,
+            timeCenter + ED_DIVIDER_H * u / 2f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(153, 255, 255, 255)
+                strokeWidth = dividerW
+                style = Paint.Style.STROKE
+            }
+        )
+        val dateLeft = dividerX + timeDateGap
+        val dateColTop = timeBlockBottom - dateColHeight
+        canvas.drawText(dayLine, dateLeft, dateColTop - dayMetrics.ascent, dayPaint)
+        canvas.drawText(
+            dateLine,
+            dateLeft,
+            dateColTop - dateMetrics.ascent +
+                (dayMetrics.descent - dayMetrics.ascent) + ED_LINE_GAP * u,
+            datePaint
+        )
+
+        // B. Horizontal rule, as wide as the content only.
+        canvas.drawLine(contentLeft, dividerY, contentLeft + contentWidth, dividerY, linePaint)
+
+        // C. Location, to the right of the pin icon.
+        if (hasAddress) {
+            val addrCenter = (addrTop + addrBottom) / 2f
+            drawIcon(iconContext, canvas, R.drawable.ic_pure_pin, contentLeft, addrCenter - pinSize / 2f, pinSize)
+            val textLeft = contentLeft + pinSize + pinGap
+            val addrTextTop = addrCenter - addrBlockHeight / 2f
+            canvas.drawText(shownAddr1, textLeft, addrTextTop - addr1Paint.fontMetrics.ascent, addr1Paint)
+            if (shownAddr2 != null) {
+                canvas.drawText(
+                    shownAddr2,
+                    textLeft,
+                    addrTextTop + addrLine1H + ED_LINE_GAP * u - addr2Paint.fontMetrics.ascent,
+                    addr2Paint
+                )
+            }
+        }
+
+        // D. Bare code row at the very bottom.
+        drawIcon(iconContext, canvas, R.drawable.ic_pure_camera, contentLeft, codeCenter - camSize / 2f, camSize)
+        val codeMetrics = codePaint.fontMetrics
+        canvas.drawText(
+            code,
+            contentLeft + camSize + 14f * u,
+            codeCenter - (codeMetrics.ascent + codeMetrics.descent) / 2f,
+            codePaint
+        )
+
+        // E. Thin decorative arc along the bottom, subtle and never clipped.
+        val arcY = min(height - 6f * u, bottom + 4f * u)
+        val arcPath = Path().apply {
+            moveTo(leftLineX, arcY)
+            quadTo(
+                leftLineX + contentWidth * 0.5f,
+                arcY - 16f * u,
+                leftLineX + contentWidth,
+                arcY
+            )
+        }
+        canvas.drawPath(
+            arcPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(60, 255, 255, 255)
+                strokeWidth = 1f * u
+                style = Paint.Style.STROKE
+            }
         )
     }
 

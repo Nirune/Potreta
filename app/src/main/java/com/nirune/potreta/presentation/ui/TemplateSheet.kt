@@ -106,6 +106,12 @@ fun TemplateSheet(
                     modifier = Modifier.weight(1f)
                 )
                 TemplateCard(
+                    template = StampTemplate.EDITORIAL,
+                    selected = selected == StampTemplate.EDITORIAL,
+                    onSelect = onSelect,
+                    modifier = Modifier.weight(1f)
+                )
+                TemplateCard(
                     template = StampTemplate.KLASIK,
                     selected = selected == StampTemplate.KLASIK,
                     onSelect = onSelect,

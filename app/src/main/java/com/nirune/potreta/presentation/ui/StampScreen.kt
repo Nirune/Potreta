@@ -70,6 +70,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -217,6 +218,7 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
             initialSource = viewModel.addressSourceMode,
             manualAddress = viewModel.effectiveManualAddress,
             canApplyToAll = viewModel.selectedCount > 1,
+            photoGps = viewModel.activePhotoGps,
             onShowAddressChanged = viewModel::onShowAddressChanged,
             onConfirm = { source, text, applyToAll ->
                 viewModel.onAddressSheetConfirm(source, text, applyToAll)
@@ -568,6 +570,7 @@ private fun AddressSheet(
     initialSource: StampAddressSource,
     manualAddress: String,
     canApplyToAll: Boolean,
+    photoGps: DoubleArray?,
     onShowAddressChanged: (Boolean) -> Unit,
     onConfirm: (source: StampAddressSource, manualText: String, applyToAll: Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -575,7 +578,11 @@ private fun AddressSheet(
     var addressSource by rememberSaveable { mutableStateOf(initialSource.name) }
     var manualDraft by rememberSaveable { mutableStateOf(manualAddress) }
     var applyAll by rememberSaveable { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     val selectedSource = StampAddressSource.valueOf(addressSource)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickerModel = remember { AddressPickerModel(context.applicationContext, scope) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -583,6 +590,20 @@ private fun AddressSheet(
         containerColor = MaterialTheme.colorScheme.surfaceVariant
     ) {
         ProvideTextToolbar {
+            if (showPicker) {
+                AddressPickerView(
+                    model = pickerModel,
+                    photoGps = photoGps,
+                    cameraPoint = null,
+                    cameraAccuracyMeters = null,
+                    onPick = { text ->
+                        manualDraft = text
+                        addressSource = StampAddressSource.MANUAL.name
+                        showPicker = false
+                    },
+                    onDismiss = { showPicker = false }
+                )
+            } else {
             Column(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
@@ -644,6 +665,7 @@ private fun AddressSheet(
                         minLines = 1,
                         maxLines = 3
                     )
+                    NearbyPickerEntry(onClick = { showPicker = true })
                 }
                 if (canApplyToAll) {
                     Row(
@@ -675,6 +697,7 @@ private fun AddressSheet(
                 ) {
                     Text("Selesai")
                 }
+            }
             }
         }
     }

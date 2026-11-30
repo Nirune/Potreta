@@ -94,6 +94,9 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     var thumbnailVersion by mutableStateOf(0)
         private set
     private var prepared: PreparedPhoto? = null
+
+    /** EXIF GPS of the active photo, or null when it has none. */
+    val activePhotoGps: DoubleArray? get() = prepared?.gps
     private var previewBase: Bitmap? = null
     private var previewJob: Job? = null
     private val geocodeCache = HashMap<String, String?>()

@@ -37,6 +37,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private var geocodeJob: Job? = null
     private var coordinates: DoubleArray? = null
     private var fixTimeMillis = 0L
+    var fixAccuracyMeters by mutableStateOf<Int?>(null)
+        private set
+
+    /** Last known fix, for the nearby-address picker. */
+    val currentFixPoint: DoubleArray? get() = coordinates?.copyOf()
     private var activeSaves = 0
 
     var manualAddress by mutableStateOf("")
@@ -157,6 +162,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val fresh = System.currentTimeMillis() - location.time <= LocationTracker.FRESH_LIMIT_MS
         coordinates = doubleArrayOf(location.latitude, location.longitude)
         fixTimeMillis = location.time
+        fixAccuracyMeters = if (location.accuracy > 0f) location.accuracy.roundToInt() else null
         hasFreshFix = fresh
         searching = !fresh
         if (fresh) resolveAddress(location.latitude, location.longitude)

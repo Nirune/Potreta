@@ -124,6 +124,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.nirune.potreta.R
+import com.nirune.potreta.presentation.ui.AddressPickerModel
+import com.nirune.potreta.presentation.ui.AddressPickerView
+import com.nirune.potreta.presentation.ui.NearbyPickerEntry
 import com.nirune.potreta.presentation.ui.ProvideTextToolbar
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoMeta
@@ -771,6 +774,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         CameraAddressSheet(
             manualAddress = viewModel.manualAddress,
             saveCoordinates = viewModel.saveCoordinatesInExif,
+            nearbyPoint = viewModel.currentFixPoint,
+            nearbyAccuracyMeters = viewModel.fixAccuracyMeters,
             onManualAddressChanged = viewModel::onManualAddressChanged,
             onSaveCoordinatesChanged = viewModel::onSaveCoordinatesChanged,
             onDismiss = { showAddressSheet = false }
@@ -1261,10 +1266,16 @@ private fun StatusText(text: String, color: Color) {
 private fun CameraAddressSheet(
     manualAddress: String,
     saveCoordinates: Boolean,
+    nearbyPoint: DoubleArray?,
+    nearbyAccuracyMeters: Int?,
     onManualAddressChanged: (String) -> Unit,
     onSaveCoordinatesChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickerModel = remember { AddressPickerModel(context.applicationContext, scope) }
+    var showPicker by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(
@@ -1273,6 +1284,19 @@ private fun CameraAddressSheet(
         containerColor = MaterialTheme.colorScheme.surfaceVariant
     ) {
         ProvideTextToolbar {
+            if (showPicker) {
+                AddressPickerView(
+                    model = pickerModel,
+                    photoGps = null,
+                    cameraPoint = nearbyPoint,
+                    cameraAccuracyMeters = nearbyAccuracyMeters,
+                    onPick = { text ->
+                        onManualAddressChanged(text)
+                        showPicker = false
+                    },
+                    onDismiss = { showPicker = false }
+                )
+            } else {
             Column(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
@@ -1293,6 +1317,7 @@ private fun CameraAddressSheet(
                     minLines = 1,
                     maxLines = 3
                 )
+                NearbyPickerEntry(onClick = { showPicker = true })
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -1315,6 +1340,7 @@ private fun CameraAddressSheet(
                 ) {
                     Text("Selesai")
                 }
+            }
             }
         }
     }

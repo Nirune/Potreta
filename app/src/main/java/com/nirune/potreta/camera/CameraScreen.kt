@@ -10,6 +10,8 @@ import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.FocusMeteringAction
@@ -23,8 +25,6 @@ import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,27 +44,39 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +87,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +119,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -113,6 +127,8 @@ import com.nirune.potreta.R
 import com.nirune.potreta.presentation.ui.ProvideTextToolbar
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoMeta
+import java.util.Calendar
+import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -252,6 +268,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     var previousRatio by remember { mutableStateOf(ratio) }
     var showRatioPicker by remember { mutableStateOf(false) }
     var showAddressSheet by remember { mutableStateOf(false) }
+    var showTimeSheet by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var previewUseCase by remember { mutableStateOf<Preview?>(null) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
@@ -467,7 +484,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     }
 
     val address = viewModel.overlayAddress
-    val minuteTick = now / 60_000
+    val stampTime = viewModel.stampTime(now)
+    val minuteTick = stampTime / 60_000
 
     // Portrait-locked UI: the preview box is always portrait-oriented. The final
     // photo aspect (used for the stamp bitmap and the saved crop) swaps with tilt.
@@ -489,7 +507,9 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         minuteTick,
         address,
         viewModel.hasFreshFix,
-        viewModel.isMockDetected
+        viewModel.isMockDetected,
+        viewModel.timeMode,
+        viewModel.manualTime
     ) {
         value = withContext(Dispatchers.Default) {
             val bitmap = Bitmap.createBitmap(overlayWidth, overlayHeight, Bitmap.Config.ARGB_8888)
@@ -497,8 +517,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 canvas = Canvas(bitmap),
                 width = overlayWidth,
                 height = overlayHeight,
-                time = PhotoMeta.timeText(now),
-                date = PhotoMeta.dateText(now),
+                time = PhotoMeta.timeText(stampTime),
+                date = PhotoMeta.dateText(stampTime),
                 address = address,
                 code = PREVIEW_CODE_PLACEHOLDER
             )
@@ -595,7 +615,15 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         viewModel = viewModel,
                         cameraError = cameraError,
                         uiRotation = uiRotation,
-                        showAddressSheet = { showAddressSheet = true },
+                        showAddressSheet = {
+                            showTimeSheet = false
+                            showAddressSheet = true
+                        },
+                        showTimeSheet = {
+                            showAddressSheet = false
+                            showTimeSheet = true
+                        },
+                        onManualTime = viewModel.timeMode == CameraTimeMode.MANUAL,
                         onShutter = {
                             val capture = imageCapture ?: return@CameraBottomZone
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -610,7 +638,12 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                                             val buffer = image.planes[0].buffer
                                             val bytes = ByteArray(buffer.remaining())
                                             buffer.get(bytes)
-                                            viewModel.captureAndSave(bytes, takenAt, photoAspect)
+                                            viewModel.captureAndSave(
+                                                bytes,
+                                                takenAt,
+                                                viewModel.stampTime(takenAt),
+                                                photoAspect
+                                            )
                                         } finally {
                                             image.close()
                                         }
@@ -664,7 +697,15 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         viewModel = viewModel,
                         cameraError = cameraError,
                         uiRotation = uiRotation,
-                        showAddressSheet = { showAddressSheet = true },
+                        showAddressSheet = {
+                            showTimeSheet = false
+                            showAddressSheet = true
+                        },
+                        showTimeSheet = {
+                            showAddressSheet = false
+                            showTimeSheet = true
+                        },
+                        onManualTime = viewModel.timeMode == CameraTimeMode.MANUAL,
                         onShutter = {
                             val capture = imageCapture ?: return@CameraBottomZone
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -679,7 +720,12 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                                             val buffer = image.planes[0].buffer
                                             val bytes = ByteArray(buffer.remaining())
                                             buffer.get(bytes)
-                                            viewModel.captureAndSave(bytes, takenAt, photoAspect)
+                                            viewModel.captureAndSave(
+                                                bytes,
+                                                takenAt,
+                                                viewModel.stampTime(takenAt),
+                                                photoAspect
+                                            )
                                         } finally {
                                             image.close()
                                         }
@@ -728,6 +774,18 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
             onManualAddressChanged = viewModel::onManualAddressChanged,
             onSaveCoordinatesChanged = viewModel::onSaveCoordinatesChanged,
             onDismiss = { showAddressSheet = false }
+        )
+    }
+
+    if (showTimeSheet) {
+        CameraTimeSheet(
+            mode = viewModel.timeMode,
+            manualTime = viewModel.manualTime,
+            onConfirm = { mode, millis ->
+                viewModel.onStampTimeConfirm(mode, millis)
+                showTimeSheet = false
+            },
+            onDismiss = { showTimeSheet = false }
         )
     }
 }
@@ -1085,6 +1143,8 @@ private fun CameraBottomZone(
     cameraError: String?,
     uiRotation: Int,
     showAddressSheet: () -> Unit,
+    showTimeSheet: () -> Unit,
+    onManualTime: Boolean,
     onShutter: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1118,7 +1178,9 @@ private fun CameraBottomZone(
             Spacer(modifier = Modifier.weight(1f))
             ShutterButton(onClick = onShutter, showProgress = viewModel.saving)
             Spacer(modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.size(48.dp))
+            OrientationRotator(degrees = uiRotation) {
+                ClockButton(hasManual = onManualTime, onClick = showTimeSheet)
+            }
         }
     }
 }
@@ -1141,6 +1203,39 @@ private fun LocationButton(hasManual: Boolean, onClick: () -> Unit) {
             Image(
                 painter = painterResource(id = R.drawable.ic_location),
                 contentDescription = "Alamat dan opsi",
+                modifier = Modifier.size(28.dp),
+                colorFilter = ColorFilter.tint(Color.White)
+            )
+        }
+        if (hasManual) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .align(Alignment.TopEnd)
+                    .background(Color(0xFFF5B800), CircleShape)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClockButton(hasManual: Boolean, onClick: () -> Unit) {
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(Color.Black.copy(alpha = 0.30f), CircleShape)
+            )
+            Image(
+                painter = painterResource(id = R.drawable.ic_clock),
+                contentDescription = "Waktu stempel",
                 modifier = Modifier.size(28.dp),
                 colorFilter = ColorFilter.tint(Color.White)
             )
@@ -1223,6 +1318,237 @@ private fun CameraAddressSheet(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CameraTimeSheet(
+    mode: CameraTimeMode,
+    manualTime: Long,
+    onConfirm: (CameraTimeMode, Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var draftMode by rememberSaveable { mutableStateOf(mode.name) }
+    var draftTime by rememberSaveable {
+        mutableStateOf(
+            if (mode == CameraTimeMode.MANUAL && manualTime > 0L) manualTime
+            else System.currentTimeMillis()
+        )
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    val selectedMode = CameraTimeMode.valueOf(draftMode)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(
+            skipPartiallyExpanded = true
+        ),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = "Waktu stempel",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            CameraTimeOptionRow(
+                label = "Otomatis",
+                selected = selectedMode == CameraTimeMode.AUTO,
+                onClick = { draftMode = CameraTimeMode.AUTO.name }
+            )
+            CameraTimeOptionRow(
+                label = "Manual",
+                selected = selectedMode == CameraTimeMode.MANUAL,
+                onClick = {
+                    if (draftMode != CameraTimeMode.MANUAL.name) {
+                        draftTime = System.currentTimeMillis()
+                    }
+                    draftMode = CameraTimeMode.MANUAL.name
+                }
+            )
+            if (selectedMode == CameraTimeMode.MANUAL) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    CameraTimeValueRow(
+                        label = "Tanggal",
+                        value = PhotoMeta.dateText(draftTime),
+                        onClick = { showDatePicker = true }
+                    )
+                    CameraTimeValueRow(
+                        label = "Jam",
+                        value = PhotoMeta.timeText(draftTime),
+                        onClick = { showTimePicker = true }
+                    )
+                }
+            }
+            Button(
+                onClick = { onConfirm(selectedMode, draftTime) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .height(56.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Selesai")
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val initialUtc = remember(draftTime) { localDateAsUtcMidnight(draftTime) }
+        val dateState = rememberDatePickerState(initialSelectedDateMillis = initialUtc)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dateState.selectedDateMillis?.let { selected ->
+                        draftTime = mergeLocalDate(draftTime, selected)
+                    }
+                    showDatePicker = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Batal")
+                }
+            }
+        ) {
+            DatePicker(state = dateState)
+        }
+    }
+
+    if (showTimePicker) {
+        val initial = remember(draftTime) {
+            Calendar.getInstance().apply { timeInMillis = draftTime }
+        }
+        val timeState = rememberTimePickerState(
+            initialHour = initial.get(Calendar.HOUR_OF_DAY),
+            initialMinute = initial.get(Calendar.MINUTE),
+            is24Hour = true
+        )
+        Dialog(onDismissRequest = { showTimePicker = false }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Jam",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    TimePicker(state = timeState)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { showTimePicker = false }) {
+                            Text("Batal")
+                        }
+                        TextButton(onClick = {
+                            val calendar = Calendar.getInstance().apply {
+                                timeInMillis = draftTime
+                            }
+                            calendar.set(Calendar.HOUR_OF_DAY, timeState.hour)
+                            calendar.set(Calendar.MINUTE, timeState.minute)
+                            calendar.set(Calendar.SECOND, 0)
+                            calendar.set(Calendar.MILLISECOND, 0)
+                            draftTime = calendar.timeInMillis
+                            showTimePicker = false
+                        }) {
+                            Text("OK")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraTimeOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun CameraTimeValueRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+private fun localDateAsUtcMidnight(localMillis: Long): Long {
+    val local = Calendar.getInstance().apply { timeInMillis = localMillis }
+    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(
+            local.get(Calendar.YEAR),
+            local.get(Calendar.MONTH),
+            local.get(Calendar.DAY_OF_MONTH)
+        )
+    }.timeInMillis
+}
+
+private fun mergeLocalDate(localMillis: Long, utcDateMillis: Long): Long {
+    val local = Calendar.getInstance().apply { timeInMillis = localMillis }
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        timeInMillis = utcDateMillis
+    }
+    local.set(Calendar.YEAR, utc.get(Calendar.YEAR))
+    local.set(Calendar.MONTH, utc.get(Calendar.MONTH))
+    local.set(Calendar.DAY_OF_MONTH, utc.get(Calendar.DAY_OF_MONTH))
+    return local.timeInMillis
 }
 
 private fun viewportAspect(ratio: CameraRatio, container: IntSize): Rational {

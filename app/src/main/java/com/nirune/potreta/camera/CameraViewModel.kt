@@ -41,6 +41,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     var manualAddress by mutableStateOf("")
         private set
+    var timeMode by mutableStateOf(CameraTimeMode.AUTO)
+        private set
+    var manualTime by mutableStateOf(0L)
+        private set
     var saveCoordinatesInExif by mutableStateOf(false)
         private set
     var isMockDetected by mutableStateOf(false)
@@ -99,6 +103,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         manualAddress = value
     }
 
+    fun onStampTimeConfirm(mode: CameraTimeMode, millis: Long) {
+        timeMode = mode
+        if (mode == CameraTimeMode.MANUAL) manualTime = millis
+    }
+
+    /** Time drawn on the stamp. Manual mode is frozen until the mode changes again. */
+    fun stampTime(now: Long): Long =
+        if (timeMode == CameraTimeMode.MANUAL) manualTime else now
+
     fun onSaveCoordinatesChanged(value: Boolean) {
         saveCoordinatesInExif = value
     }
@@ -107,7 +120,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _toasts.tryEmit(TOAST_CAPTURE_FAILED)
     }
 
-    fun captureAndSave(jpeg: ByteArray, takenAt: Long, targetAspect: Float) {
+    fun captureAndSave(jpeg: ByteArray, takenAt: Long, stampTime: Long, targetAspect: Float) {
         val address = overlayAddress
         val gps = if (saveCoordinatesInExif && !isMockDetected && hasFreshFix) {
             coordinates?.copyOf()
@@ -119,7 +132,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 activeSaves++
                 saving = true
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { stampAndSave(jpeg, takenAt, address, gps, targetAspect) }
+                    runCatching { stampAndSave(jpeg, takenAt, stampTime, address, gps, targetAspect) }
                 }
                 result.onSuccess {
                     _toasts.tryEmit(TOAST_SAVED)
@@ -171,6 +184,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private fun stampAndSave(
         jpeg: ByteArray,
         takenAt: Long,
+        stampTime: Long,
         address: String?,
         gps: DoubleArray?,
         targetAspect: Float
@@ -183,8 +197,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 canvas = Canvas(bitmap),
                 width = bitmap.width,
                 height = bitmap.height,
-                time = PhotoMeta.timeText(takenAt),
-                date = PhotoMeta.dateText(takenAt),
+                time = PhotoMeta.timeText(stampTime),
+                date = PhotoMeta.dateText(stampTime),
                 address = address,
                 code = code
             )
@@ -236,3 +250,5 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         const val TOAST_CAPTURE_FAILED = "Gagal mengambil foto"
     }
 }
+
+enum class CameraTimeMode { AUTO, MANUAL }

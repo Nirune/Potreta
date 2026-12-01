@@ -28,11 +28,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -359,6 +361,64 @@ fun NearbyPickerEntry(onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary
         )
+    }
+}
+
+/**
+ * Favorite addresses for the manual address field: a toggle that saves or removes
+ * the text currently typed, plus the saved list. Tapping a saved row fills the field.
+ */
+@Composable
+fun ManualAddressFavorites(currentText: String, onPick: (String) -> Unit) {
+    val context = LocalContext.current.applicationContext
+    var favorites by remember { mutableStateOf(AddressFavorites.load(context)) }
+    val trimmed = currentText.trim()
+    val saved = trimmed.isNotEmpty() && favorites.contains(trimmed)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(enabled = trimmed.isNotEmpty()) {
+                    favorites = AddressFavorites.toggle(context, trimmed)
+                }
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val tint = if (trimmed.isEmpty()) {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
+            Icon(
+                painter = painterResource(
+                    id = if (saved) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark
+                ),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = tint
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (saved) "Hapus dari favorit" else "Simpan alamat ini ke favorit",
+                style = MaterialTheme.typography.bodyMedium,
+                color = tint
+            )
+        }
+        if (favorites.isNotEmpty()) {
+            SectionHeader("Favorit")
+            favorites.forEach { text ->
+                AddressPickerRow(
+                    title = text,
+                    subtitle = null,
+                    bold = false,
+                    bookmarked = true,
+                    onClick = { onPick(text) },
+                    onBookmark = { favorites = AddressFavorites.toggle(context, text) }
+                )
+            }
+        }
     }
 }
 

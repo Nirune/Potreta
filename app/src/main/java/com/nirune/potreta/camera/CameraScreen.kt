@@ -126,6 +126,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.nirune.potreta.R
 import com.nirune.potreta.presentation.ui.AddressPickerModel
 import com.nirune.potreta.presentation.ui.AddressPickerView
+import com.nirune.potreta.presentation.ui.ManualAddressFavorites
 import com.nirune.potreta.presentation.ui.NearbyPickerEntry
 import com.nirune.potreta.presentation.ui.ProvideTextToolbar
 import com.nirune.potreta.presentation.ui.TemplateSheet
@@ -1329,7 +1330,8 @@ private fun CameraAddressSheet(
             Column(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 24.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
@@ -1347,6 +1349,10 @@ private fun CameraAddressSheet(
                     maxLines = 3
                 )
                 NearbyPickerEntry(onClick = { showPicker = true })
+                ManualAddressFavorites(
+                    currentText = manualAddress,
+                    onPick = onManualAddressChanged
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()

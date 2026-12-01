@@ -700,6 +700,10 @@ private fun AddressSheet(
                         maxLines = 3
                     )
                     NearbyPickerEntry(onClick = { showPicker = true })
+                    ManualAddressFavorites(
+                        currentText = manualDraft,
+                        onPick = { manualDraft = it }
+                    )
                 }
                 if (canApplyToAll) {
                     Row(

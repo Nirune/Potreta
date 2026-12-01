@@ -53,6 +53,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var template by mutableStateOf(StampTemplate.load(application))
         private set
+    var watermark by mutableStateOf(StampTemplate.loadWatermark(application))
+        private set
     var saveCoordinatesInExif by mutableStateOf(false)
         private set
     var isMockDetected by mutableStateOf(false)
@@ -119,6 +121,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun onTemplateChanged(value: StampTemplate) {
         template = value
         StampTemplate.save(getApplication(), value)
+    }
+
+    fun onWatermarkChanged(value: Boolean) {
+        watermark = value
+        StampTemplate.saveWatermark(getApplication(), value)
     }
 
     /** Time drawn on the stamp. Manual mode is frozen until the mode changes again. */
@@ -218,7 +225,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 template = template,
                 stampTimeMillis = stampTime,
                 sourceBitmap = bitmap,
-                iconContext = getApplication()
+                iconContext = getApplication(),
+                watermark = watermark
             )
             return StampSaver.save(
                 context = getApplication(),

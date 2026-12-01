@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -28,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -52,6 +55,8 @@ private const val PREVIEW_HEIGHT = 360
 @Composable
 fun TemplateSheet(
     selected: StampTemplate,
+    watermark: Boolean,
+    onWatermarkChange: (Boolean) -> Unit,
     onSelect: (StampTemplate) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -66,6 +71,7 @@ fun TemplateSheet(
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
                 .windowInsetsPadding(WindowInsets.navigationBars)
+                .verticalScroll(rememberScrollState())
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -101,6 +107,7 @@ fun TemplateSheet(
                         TemplateCard(
                             template = item,
                             selected = selected == item,
+                            watermark = watermark,
                             onSelect = onSelect,
                             modifier = Modifier.weight(1f)
                         )
@@ -110,6 +117,26 @@ fun TemplateSheet(
                     }
                 }
             }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Watermark Potreta",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Logo dan nama aplikasi di pojok kanan bawah",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = watermark, onCheckedChange = onWatermarkChange)
+            }
         }
     }
 }
@@ -118,12 +145,13 @@ fun TemplateSheet(
 private fun TemplateCard(
     template: StampTemplate,
     selected: Boolean,
+    watermark: Boolean,
     onSelect: (StampTemplate) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Rendered once per template and cached for this composition.
     val context = LocalContext.current
-    val preview = remember(template) { renderTemplatePreview(template, context) }
+    val preview = remember(template, watermark) { renderTemplatePreview(template, watermark, context) }
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
@@ -162,6 +190,7 @@ private fun TemplateCard(
 
 private fun renderTemplatePreview(
     template: StampTemplate,
+    watermark: Boolean,
     context: android.content.Context
 ): androidx.compose.ui.graphics.ImageBitmap {
     val bitmap = Bitmap.createBitmap(PREVIEW_WIDTH, PREVIEW_HEIGHT, Bitmap.Config.ARGB_8888)
@@ -197,7 +226,8 @@ private fun renderTemplatePreview(
         code = "ABCDEFGHJK1234",
         template = template,
         stampTimeMillis = sampleTime,
-        iconContext = context
+        iconContext = context,
+        watermark = watermark
     )
     return bitmap.asImageBitmap()
 }

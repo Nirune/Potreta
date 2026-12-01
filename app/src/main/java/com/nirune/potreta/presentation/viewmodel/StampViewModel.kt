@@ -87,6 +87,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var template by mutableStateOf(StampTemplate.load(application))
         private set
+    var watermark by mutableStateOf(StampTemplate.loadWatermark(application))
+        private set
 
     private var overrides by mutableStateOf<Map<Uri, PhotoOverride>>(emptyMap())
 
@@ -292,6 +294,12 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         refreshPreview()
     }
 
+    fun onWatermarkChanged(value: Boolean) {
+        watermark = value
+        StampTemplate.saveWatermark(getApplication(), value)
+        refreshPreview()
+    }
+
     fun tickClock() {
         clockMillis = System.currentTimeMillis()
         if (timeSourceFor(previewUri) == StampTimeSource.NOW) refreshPreview()
@@ -469,7 +477,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                                 template = template,
                                 stampTimeMillis = stampTime,
                                 sourceBitmap = bitmap,
-                                iconContext = context
+                                iconContext = context,
+                                watermark = watermark
                             )
                             StampSaver.save(
                                 context = context,
@@ -576,7 +585,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
             template = template,
             stampTimeMillis = stampTime,
             sourceBitmap = bitmap,
-            iconContext = getApplication()
+            iconContext = getApplication(),
+            watermark = watermark
         )
     }
 

@@ -258,6 +258,8 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     if (showTemplateSheet) {
         TemplateSheet(
             selected = viewModel.template,
+            watermark = viewModel.watermark,
+            onWatermarkChange = viewModel::onWatermarkChanged,
             onSelect = { template ->
                 viewModel.onTemplateChanged(template)
                 showTemplateSheet = false

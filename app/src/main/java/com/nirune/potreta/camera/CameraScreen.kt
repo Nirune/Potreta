@@ -516,7 +516,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         viewModel.isMockDetected,
         viewModel.timeMode,
         viewModel.manualTime,
-        viewModel.template
+        viewModel.template,
+        viewModel.watermark
     ) {
         value = withContext(Dispatchers.Default) {
             val bitmap = Bitmap.createBitmap(overlayWidth, overlayHeight, Bitmap.Config.ARGB_8888)
@@ -530,7 +531,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 code = PREVIEW_CODE_PLACEHOLDER,
                 template = viewModel.template,
                 stampTimeMillis = stampTime,
-                iconContext = context
+                iconContext = context,
+                watermark = viewModel.watermark
             )
             bitmap.asImageBitmap()
         }
@@ -806,6 +808,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     if (showTemplateSheet) {
         TemplateSheet(
             selected = viewModel.template,
+            watermark = viewModel.watermark,
+            onWatermarkChange = viewModel::onWatermarkChanged,
             onSelect = { template ->
                 viewModel.onTemplateChanged(template)
                 showTemplateSheet = false

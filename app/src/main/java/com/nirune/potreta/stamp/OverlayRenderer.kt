@@ -62,7 +62,69 @@ object OverlayRenderer {
         template: StampTemplate = StampTemplate.KLASIK,
         stampTimeMillis: Long = 0L,
         sourceBitmap: Bitmap? = null,
-        iconContext: Context? = null
+        iconContext: Context? = null,
+        watermark: Boolean = false
+    ) {
+        if (width <= 0 || height <= 0) return
+        drawTemplate(
+            canvas, width, height, time, date, address, code,
+            template, stampTimeMillis, sourceBitmap, iconContext
+        )
+        if (watermark) drawWatermark(canvas, width, height, iconContext)
+    }
+
+    private const val WATERMARK_ALPHA = 170
+    private const val WATERMARK_ICON = 36f
+    private const val WATERMARK_TEXT = 27f
+    private const val WATERMARK_RIGHT = 36f
+
+    /** Small Potreta mark (app icon silhouette and name) in the bottom right corner. */
+    private fun drawWatermark(canvas: Canvas, width: Int, height: Int, iconContext: Context?) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 300f).coerceAtLeast(0.3f)
+        val bottom = height - min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
+        val centerY = bottom - 15f * u
+        val right = width - WATERMARK_RIGHT * u
+
+        val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = WATERMARK_TEXT * u
+            color = Color.argb(WATERMARK_ALPHA, 255, 255, 255)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(3f * u, 0f, 1f * u, Color.argb(110, 0, 0, 0))
+        }
+        val label = "Potreta"
+        val textWidth = textPaint.measureText(label)
+        val metrics = textPaint.fontMetrics
+        val textLeft = right - textWidth
+        canvas.drawText(label, textLeft, centerY - (metrics.ascent + metrics.descent) / 2f, textPaint)
+
+        // The launcher vector is 108 units wide and its artwork sits in x 30..78, y 31..76.
+        val drawable = iconContext?.getDrawable(R.drawable.ic_launcher_monochrome) ?: return
+        val k = WATERMARK_ICON * u / 48f
+        val iconRight = textLeft - 10f * u
+        val artLeft = iconRight - 48f * k
+        val artTop = centerY - 22.5f * k
+        drawable.setBounds(
+            (artLeft - 30f * k).toInt(),
+            (artTop - 31f * k).toInt(),
+            (artLeft - 30f * k + 108f * k).toInt(),
+            (artTop - 31f * k + 108f * k).toInt()
+        )
+        drawable.setTint(Color.argb(WATERMARK_ALPHA, 255, 255, 255))
+        drawable.draw(canvas)
+    }
+
+    private fun drawTemplate(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        time: String,
+        date: String,
+        address: String?,
+        code: String,
+        template: StampTemplate,
+        stampTimeMillis: Long,
+        sourceBitmap: Bitmap?,
+        iconContext: Context?
     ) {
         if (width <= 0 || height <= 0) return
         if (template == StampTemplate.LIQUID_GLASS) {

@@ -180,6 +180,19 @@ object OverlayRenderer {
             )
             return
         }
+        if (template == StampTemplate.MINIMAL_CORNER) {
+            drawMinimalCorner(
+                canvas = canvas,
+                width = width,
+                height = height,
+                time = time,
+                address = address,
+                code = code,
+                stampTimeMillis = stampTimeMillis,
+                iconContext = iconContext
+            )
+            return
+        }
         if (template == StampTemplate.HUD) {
             drawHud(
                 canvas = canvas,
@@ -1438,6 +1451,127 @@ object OverlayRenderer {
         canvas.drawLine(0f, h * 0.55f, 0f, -h * 0.65f, vein)
         canvas.drawLine(0f, h * 0.7f, 0f, h, stem)
         canvas.restore()
+    }
+
+    private val minimalDateFormat = SimpleDateFormat("EEEE, d MMM yyyy", Locale("id", "ID"))
+
+    // Minimal Corner sizes, in units of u. White only, top right corner.
+    private const val MC_RIGHT = 40f
+    private const val MC_TOP = 52f
+    private const val MC_ICON = 54f
+    private const val MC_SMALL_ICON = 24f
+    private const val MC_TEXT = 26f
+    private const val MC_CODE_TEXT = 20f
+    private const val MC_LINE_GAP = 9f
+    private const val MC_COLUMN_GAP = 22f
+
+    /** Minimal Corner: small white info block in the top right corner, no panel. */
+    private fun drawMinimalCorner(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        time: String,
+        address: String?,
+        code: String,
+        stampTimeMillis: Long,
+        iconContext: Context?
+    ) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 300f).coerceAtLeast(0.3f)
+
+        fun paint(size: Float, alpha: Int, bold: Boolean): TextPaint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size * u
+                color = Color.argb(alpha, 255, 255, 255)
+                typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+                setShadowLayer(3f * u, 0f, 1f * u, Color.argb(120, 0, 0, 0))
+            }
+
+        val textPaint = paint(MC_TEXT, 255, false)
+        val codePaint = paint(MC_CODE_TEXT, 200, true)
+        val dateLine = buildString {
+            if (stampTimeMillis > 0L) append(minimalDateFormat.format(Date(stampTimeMillis)))
+            if (time.isNotBlank()) {
+                if (isNotEmpty()) append("  \u00B7  ")
+                append(time)
+            }
+        }
+        val hasAddress = !address.isNullOrBlank()
+        val small = MC_SMALL_ICON * u
+        val iconGap = 12f * u
+        val colGap = MC_COLUMN_GAP * u
+        val iconSize = MC_ICON * u
+        val right = width - MC_RIGHT * u
+        val top = MC_TOP * u
+
+        // Text column is capped so a long address wraps instead of crossing the photo.
+        val maxText = (width * 0.78f - iconSize - colGap * 2f - small - iconGap).coerceAtLeast(120f * u)
+        val addrLines = if (hasAddress) {
+            wrapText(address!!.replace('\n', ' ').trim(), textPaint, maxText, 3)
+        } else {
+            emptyList()
+        }
+        val textM = textPaint.fontMetrics
+        val lineH = textM.descent - textM.ascent
+        val codeM = codePaint.fontMetrics
+        val codeH = codeM.descent - codeM.ascent
+        val gap = MC_LINE_GAP * u
+
+        var columnW = textPaint.measureText(dateLine)
+        addrLines.forEach { columnW = max(columnW, textPaint.measureText(it)) }
+        columnW = max(columnW, codePaint.measureText(code))
+        val textColW = columnW.coerceAtMost(maxText)
+        val blockH = lineH + (if (addrLines.isNotEmpty()) gap + lineH * addrLines.size else 0f) + gap + codeH
+        val blockH2 = max(blockH, iconSize)
+
+        val textLeft = right - textColW
+        val iconCol = textLeft - iconGap - small
+        val dividerX = iconCol - colGap
+        val leftIconRight = dividerX - colGap
+        val leftIconLeft = leftIconRight - iconSize
+        val centerY = top + blockH2 / 2f
+
+        // Photo icon and a thin divider on the left of the info column.
+        drawIcon(iconContext, canvas, R.drawable.ic_pure_image, leftIconLeft, centerY - iconSize / 2f, iconSize)
+        canvas.drawLine(
+            dividerX, centerY - blockH2 / 2f, dividerX, centerY + blockH2 / 2f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(190, 255, 255, 255)
+                strokeWidth = 2f * u
+            }
+        )
+
+        var y = centerY - blockH / 2f
+        // Date and time line with a small calendar glyph.
+        drawCalendarGlyph(canvas, iconCol, y + lineH / 2f, small)
+        canvas.drawText(dateLine, textLeft, y - textM.ascent, textPaint)
+        y += lineH
+        if (addrLines.isNotEmpty()) {
+            y += gap
+            drawIcon(iconContext, canvas, R.drawable.ic_pure_pin, iconCol, y + lineH / 2f - small / 2f, small)
+            addrLines.forEachIndexed { i, line ->
+                canvas.drawText(line, textLeft, y + lineH * i - textM.ascent, textPaint)
+            }
+            y += lineH * addrLines.size
+        }
+        y += gap
+        canvas.drawText(code, textLeft, y - codeM.ascent, codePaint)
+    }
+
+    /** Small outlined calendar, drawn directly so it stays crisp at any size. */
+    private fun drawCalendarGlyph(canvas: Canvas, left: Float, centerY: Float, size: Float) {
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.WHITE
+            strokeWidth = size * 0.09f
+            strokeCap = Paint.Cap.ROUND
+            setShadowLayer(size * 0.1f, 0f, 1f, Color.argb(120, 0, 0, 0))
+        }
+        val body = RectF(left + size * 0.1f, centerY - size * 0.36f, left + size * 0.9f, centerY + size * 0.44f)
+        canvas.drawRoundRect(body, size * 0.14f, size * 0.14f, stroke)
+        val barY = body.top + size * 0.24f
+        canvas.drawLine(body.left, barY, body.right, barY, stroke)
+        canvas.drawLine(body.left + size * 0.26f, body.top - size * 0.1f, body.left + size * 0.26f, body.top + size * 0.08f, stroke)
+        canvas.drawLine(body.right - size * 0.26f, body.top - size * 0.1f, body.right - size * 0.26f, body.top + size * 0.08f, stroke)
     }
 
     private val hudDayFormat = SimpleDateFormat("EEEE", Locale("id", "ID"))

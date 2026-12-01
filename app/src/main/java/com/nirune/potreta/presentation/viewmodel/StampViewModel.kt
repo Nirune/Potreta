@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nirune.potreta.stamp.AddressResolver
+import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.BitmapLoader
 import com.nirune.potreta.stamp.LocationProvider
 import com.nirune.potreta.stamp.OverlayRenderer
@@ -88,8 +89,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var template by mutableStateOf(StampTemplate.load(application))
         private set
-    var watermark by mutableStateOf(StampTemplate.loadWatermark(application))
-        private set
+    val watermark: Boolean get() = AppSettings.watermark
     var filter by mutableStateOf(PhotoFilter.load(application))
         private set
     /** True while the user holds "Bandingkan": preview shows the photo without a filter. */
@@ -313,8 +313,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onWatermarkChanged(value: Boolean) {
-        watermark = value
-        StampTemplate.saveWatermark(getApplication(), value)
+        AppSettings.setWatermark(getApplication(), value)
         refreshPreview()
     }
 

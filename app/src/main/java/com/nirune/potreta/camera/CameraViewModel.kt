@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.BitmapLoader
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoFilter
@@ -54,15 +55,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var template by mutableStateOf(StampTemplate.load(application))
         private set
-    var watermark by mutableStateOf(StampTemplate.loadWatermark(application))
-        private set
+    val watermark: Boolean get() = AppSettings.watermark
     var filter by mutableStateOf(PhotoFilter.load(application))
         private set
     /** True while the user holds "Bandingkan": the live preview drops the filter. */
     var compareOriginal by mutableStateOf(false)
         private set
-    var saveCoordinatesInExif by mutableStateOf(false)
-        private set
+    val saveCoordinatesInExif: Boolean get() = AppSettings.saveGpsInExif
     var isMockDetected by mutableStateOf(false)
         private set
     var addressText by mutableStateOf<String?>(null)
@@ -139,8 +138,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onWatermarkChanged(value: Boolean) {
-        watermark = value
-        StampTemplate.saveWatermark(getApplication(), value)
+        AppSettings.setWatermark(getApplication(), value)
     }
 
     /** Time drawn on the stamp. Manual mode is frozen until the mode changes again. */
@@ -148,7 +146,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (timeMode == CameraTimeMode.MANUAL) manualTime else now
 
     fun onSaveCoordinatesChanged(value: Boolean) {
-        saveCoordinatesInExif = value
+        AppSettings.setSaveGpsInExif(getApplication(), value)
     }
 
     fun onCaptureError(message: String?) {

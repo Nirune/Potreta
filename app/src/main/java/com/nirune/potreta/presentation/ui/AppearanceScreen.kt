@@ -39,8 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Full screen "Tampilan" page: the light, dark or system mode as one segmented control. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** "Tampilan" page: light, dark or system mode, then the colour theme list. */
 @Composable
 fun AppearanceScreen(
     themeMode: ThemeMode,
@@ -49,95 +48,24 @@ fun AppearanceScreen(
     onAppThemeChange: (AppTheme) -> Unit,
     onBack: () -> Unit
 ) {
-    BackHandler(onBack = onBack)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Tampilan") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.Filled.ArrowBack,
-                            contentDescription = "Kembali"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
-        ) {
-            Text(
-                text = "Mode",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.padding(top = 16.dp, bottom = 12.dp, start = 4.dp)
-            )
-            ModeSegments(selected = themeMode, onSelect = onThemeModeChange)
-            Text(
-                text = "Tema",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.padding(top = 28.dp, bottom = 12.dp, start = 4.dp)
-            )
-            // Swatches follow the mode that is showing right now.
-            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppTheme.entries.forEach { theme ->
-                    ThemeRow(
-                        theme = theme,
-                        dark = dark,
-                        selected = theme == appTheme,
-                        onClick = { onAppThemeChange(theme) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModeSegments(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(6.dp)
-    ) {
-        ThemeMode.entries.forEach { mode ->
-            val isSelected = mode == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        if (isSelected) MaterialTheme.colorScheme.primary
-                        else androidx.compose.ui.graphics.Color.Transparent
-                    )
-                    .clickable { onSelect(mode) }
-                    .padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = mode.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+    SettingsScaffold(title = "Tampilan", onBack = onBack) {
+        SectionLabel("Mode")
+        SegmentedChoice(
+            options = ThemeMode.entries.toList(),
+            selected = themeMode,
+            label = { it.label },
+            onSelect = onThemeModeChange
+        )
+        SectionLabel("Tema", modifier = Modifier.padding(top = 8.dp))
+        // Swatches follow the mode that is showing right now.
+        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppTheme.entries.forEach { theme ->
+                ThemeRow(
+                    theme = theme,
+                    dark = dark,
+                    selected = theme == appTheme,
+                    onClick = { onAppThemeChange(theme) }
                 )
             }
         }

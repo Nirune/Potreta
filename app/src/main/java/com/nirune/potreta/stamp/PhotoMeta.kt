@@ -45,11 +45,9 @@ object PhotoMeta {
         return doubleArrayOf(lat, lon)
     }
 
-    fun timeText(millis: Long): String =
-        SimpleDateFormat("HH:mm", INDONESIAN).format(Date(millis))
+    fun timeText(millis: Long): String = StampFormat.time(millis)
 
-    fun dateText(millis: Long): String =
-        SimpleDateFormat("EEEE, d MMMM yyyy", INDONESIAN).format(Date(millis))
+    fun dateText(millis: Long): String = StampFormat.date(millis, "EEEE, d MMMM yyyy")
 
     fun shortDateTimeText(millis: Long): String =
         SimpleDateFormat("d MMM HH:mm", INDONESIAN).format(Date(millis))

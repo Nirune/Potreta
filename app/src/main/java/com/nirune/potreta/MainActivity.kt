@@ -15,11 +15,12 @@ import androidx.core.view.WindowCompat
 import com.nirune.potreta.camera.CameraScreen
 import com.nirune.potreta.camera.CameraViewModel
 import com.nirune.potreta.presentation.ui.AppTheme
-import com.nirune.potreta.presentation.ui.AppearanceScreen
+import com.nirune.potreta.presentation.ui.SettingsHost
 import com.nirune.potreta.presentation.ui.StampScreen
 import com.nirune.potreta.presentation.ui.ThemeMode
 import com.nirune.potreta.presentation.ui.StampelTheme
 import com.nirune.potreta.presentation.viewmodel.StampViewModel
+import com.nirune.potreta.stamp.AppSettings
 
 class MainActivity : ComponentActivity() {
 
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppSettings.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             var themeMode by remember { mutableStateOf(ThemeMode.load(applicationContext)) }
@@ -43,9 +45,9 @@ class MainActivity : ComponentActivity() {
             }
             StampelTheme(darkTheme = dark, appTheme = appTheme) {
                 var mode by rememberSaveable { mutableStateOf(MODE_GALLERY) }
-                var showAppearance by rememberSaveable { mutableStateOf(false) }
-                if (showAppearance) {
-                    AppearanceScreen(
+                var showSettings by rememberSaveable { mutableStateOf(false) }
+                if (showSettings) {
+                    SettingsHost(
                         themeMode = themeMode,
                         onThemeModeChange = { selected ->
                             themeMode = selected
@@ -56,7 +58,11 @@ class MainActivity : ComponentActivity() {
                             appTheme = selected
                             AppTheme.save(applicationContext, selected)
                         },
-                        onBack = { showAppearance = false }
+                        onClose = {
+                            showSettings = false
+                            // Format, watermark or filter choices may have changed the stamp.
+                            galleryViewModel.refreshPreview()
+                        }
                     )
                     return@StampelTheme
                 }
@@ -69,7 +75,7 @@ class MainActivity : ComponentActivity() {
                     else -> StampScreen(
                         viewModel = galleryViewModel,
                         onOpenCamera = { mode = MODE_CAMERA },
-                        onOpenSettings = { showAppearance = true }
+                        onOpenSettings = { showSettings = true }
                     )
                 }
             }

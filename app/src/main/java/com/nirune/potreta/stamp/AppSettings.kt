@@ -1,0 +1,92 @@
+package com.nirune.potreta.stamp
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** How the date part of the stamp is written. TEMPLATE keeps each template's own wording. */
+enum class DateStyle(val label: String, val pattern: String?) {
+    TEMPLATE("Sesuai template", null),
+    SHORT("Singkat", "d MMM yyyy"),
+    LONG("Lengkap", "d MMMM yyyy"),
+    NUMERIC("Angka", "dd/MM/yyyy")
+}
+
+/** JPEG quality of saved photos. */
+enum class JpegQuality(val label: String, val hint: String, val value: Int) {
+    HIGH("Tinggi", "Kualitas terbaik, ukuran file paling besar", 95),
+    MEDIUM("Sedang", "Seimbang antara kualitas dan ukuran", 85),
+    SAVER("Hemat", "File lebih kecil, cocok untuk dikirim lewat chat", 70)
+}
+
+/**
+ * App wide options shared by the settings pages, the view models and the renderer.
+ * Values are Compose state so open screens update, and every setter writes to preferences.
+ * The watermark keeps its original preference key so an earlier choice is not lost.
+ */
+object AppSettings {
+    private const val PREFS = "app_settings"
+    private const val KEY_24H = "time_24h"
+    private const val KEY_DATE = "date_style"
+    private const val KEY_QUALITY = "jpeg_quality"
+    private const val KEY_GPS = "gps_in_exif"
+
+    var use24Hour by mutableStateOf(true)
+        private set
+    var dateStyle by mutableStateOf(DateStyle.TEMPLATE)
+        private set
+    var jpegQuality by mutableStateOf(JpegQuality.HIGH)
+        private set
+    var saveGpsInExif by mutableStateOf(false)
+        private set
+    var watermark by mutableStateOf(false)
+        private set
+
+    private var loaded = false
+
+    /** Loads saved values once. Safe to call from every entry point. */
+    @Synchronized
+    fun init(context: Context) {
+        if (loaded) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        use24Hour = prefs.getBoolean(KEY_24H, true)
+        dateStyle = DateStyle.entries.firstOrNull { it.name == prefs.getString(KEY_DATE, null) }
+            ?: DateStyle.TEMPLATE
+        jpegQuality = JpegQuality.entries.firstOrNull { it.name == prefs.getString(KEY_QUALITY, null) }
+            ?: JpegQuality.HIGH
+        saveGpsInExif = prefs.getBoolean(KEY_GPS, false)
+        watermark = StampTemplate.loadWatermark(context.applicationContext)
+        loaded = true
+    }
+
+    fun setUse24Hour(context: Context, value: Boolean) {
+        use24Hour = value
+        edit(context) { putBoolean(KEY_24H, value) }
+    }
+
+    fun setDateStyle(context: Context, value: DateStyle) {
+        dateStyle = value
+        edit(context) { putString(KEY_DATE, value.name) }
+    }
+
+    fun setJpegQuality(context: Context, value: JpegQuality) {
+        jpegQuality = value
+        edit(context) { putString(KEY_QUALITY, value.name) }
+    }
+
+    fun setSaveGpsInExif(context: Context, value: Boolean) {
+        saveGpsInExif = value
+        edit(context) { putBoolean(KEY_GPS, value) }
+    }
+
+    fun setWatermark(context: Context, value: Boolean) {
+        watermark = value
+        StampTemplate.saveWatermark(context.applicationContext, value)
+    }
+
+    private inline fun edit(context: Context, block: android.content.SharedPreferences.Editor.() -> Unit) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().apply(block).apply()
+    }
+}

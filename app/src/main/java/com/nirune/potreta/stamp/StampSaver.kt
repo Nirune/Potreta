@@ -18,7 +18,6 @@ object StampSaver {
 
     private const val ALBUM = "Potreta"
     const val ALBUM_PATH = "Pictures/$ALBUM"
-    private const val QUALITY = 95
     const val USER_COMMENT_GALLERY = "Stamped manually by Potreta"
     const val USER_COMMENT_CAMERA = "Captured and stamped by Potreta"
 
@@ -60,7 +59,7 @@ object StampSaver {
 
         try {
             resolver.openOutputStream(uri)?.use { output ->
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, output)) {
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, AppSettings.jpegQuality.value, output)) {
                     throw IOException("Gagal meng-encode JPEG")
                 }
             } ?: throw IOException("Tidak bisa membuka output stream")

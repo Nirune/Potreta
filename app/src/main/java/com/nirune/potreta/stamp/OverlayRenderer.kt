@@ -476,10 +476,9 @@ object OverlayRenderer {
         if (withShadow) setShadowLayer(5f * u, 0f, 2f * u, SHADOW_COLOR)
     }
 
-    private val liquidDateFormat = SimpleDateFormat("EEEE, d MMM yyyy", Locale("id", "ID"))
 
     private fun liquidDateText(millis: Long): String =
-        if (millis > 0L) liquidDateFormat.format(Date(millis)) else ""
+        if (millis > 0L) StampFormat.date(millis, "EEEE, d MMM yyyy") else ""
 
     /**
      * Cuts a small region out of the photo, shrinks it and scales it back up with
@@ -761,7 +760,6 @@ object OverlayRenderer {
     }
 
     private val pureDayFormat = SimpleDateFormat("EEEE,", Locale("id", "ID"))
-    private val pureDateFormat = SimpleDateFormat("d MMM yyyy", Locale("id", "ID"))
 
     // Pure Glass sizes, in units of u, from the reference artwork. Row and icon
     // gaps follow the same reference; where it is silent the closest value is used.
@@ -837,7 +835,7 @@ object OverlayRenderer {
         val codePaint = textPaint(PG_CODE_TEXT, 230, monospace = true)
 
         val dayLine = if (stampTimeMillis > 0L) pureDayFormat.format(Date(stampTimeMillis)) else ""
-        val dateLine = if (stampTimeMillis > 0L) pureDateFormat.format(Date(stampTimeMillis)) else ""
+        val dateLine = if (stampTimeMillis > 0L) StampFormat.date(stampTimeMillis, "d MMM yyyy") else ""
 
         val camSize = PG_CAM_ICON * u
         val dividerWidth = PG_DIVIDER_WIDTH * u
@@ -960,7 +958,6 @@ object OverlayRenderer {
     }
 
     private val editorialDayFormat = SimpleDateFormat("EEEE.", Locale("id", "ID"))
-    private val editorialDateFormat = SimpleDateFormat("d MMM yyyy", Locale("id", "ID"))
 
     // Editorial sizes, in units of u. White monochrome only, thin line accents.
     private const val ED_TIME_TEXT = 92f
@@ -1017,7 +1014,7 @@ object OverlayRenderer {
         val codePaint = paint(ED_CODE_TEXT, 230, bold = true)
 
         val dayLine = if (stampTimeMillis > 0L) editorialDayFormat.format(Date(stampTimeMillis)) else ""
-        val dateLine = if (stampTimeMillis > 0L) editorialDateFormat.format(Date(stampTimeMillis)) else ""
+        val dateLine = if (stampTimeMillis > 0L) StampFormat.date(stampTimeMillis, "d MMM yyyy") else ""
 
         val timeMetrics = timePaint.fontMetrics
         val timeHeight = timeMetrics.descent - timeMetrics.ascent
@@ -1233,7 +1230,7 @@ object OverlayRenderer {
         } else {
             ""
         }
-        val dateLine = if (stampTimeMillis > 0L) pureDateFormat.format(Date(stampTimeMillis)) else ""
+        val dateLine = if (stampTimeMillis > 0L) StampFormat.date(stampTimeMillis, "d MMM yyyy") else ""
 
         // Address split at the first comma, same convention as the other templates.
         val raw = address?.replace('\n', ' ')?.trim().orEmpty()
@@ -1557,7 +1554,6 @@ object OverlayRenderer {
         ghosted("REC", left + 34f * u, recTop - recPaint.fontMetrics.ascent, recPaint)
     }
 
-    private val minimalDateFormat = SimpleDateFormat("EEEE, d MMM yyyy", Locale("id", "ID"))
 
     // Minimal Corner sizes, in units of u. White only, top right corner.
     private const val MC_RIGHT = 40f
@@ -1593,7 +1589,7 @@ object OverlayRenderer {
         val textPaint = paint(MC_TEXT, 255, false)
         val codePaint = paint(MC_CODE_TEXT, 200, true)
         val dateLine = buildString {
-            if (stampTimeMillis > 0L) append(minimalDateFormat.format(Date(stampTimeMillis)))
+            if (stampTimeMillis > 0L) append(StampFormat.date(stampTimeMillis, "EEEE, d MMM yyyy"))
             if (time.isNotBlank()) {
                 if (isNotEmpty()) append("  \u00B7  ")
                 append(time)
@@ -1679,7 +1675,6 @@ object OverlayRenderer {
     }
 
     private val hudDayFormat = SimpleDateFormat("EEEE", Locale("id", "ID"))
-    private val hudDateFormat = SimpleDateFormat("d MMM yyyy", Locale("id", "ID"))
 
     private const val HUD_CYAN = 0xFF3FD2F0.toInt()
 
@@ -1728,7 +1723,7 @@ object OverlayRenderer {
         val codePaint = paint(HUD_CODE_TEXT, 205, true)
 
         val dayLine = if (stampTimeMillis > 0L) hudDayFormat.format(Date(stampTimeMillis)) else ""
-        val dateLine = if (stampTimeMillis > 0L) hudDateFormat.format(Date(stampTimeMillis)) else ""
+        val dateLine = if (stampTimeMillis > 0L) StampFormat.date(stampTimeMillis, "d MMM yyyy") else ""
 
         val capsuleH = HUD_CAPSULE_H * u
         val codeRowH = 30f * u

@@ -45,6 +45,8 @@ object AppSettings {
         private set
     var language by mutableStateOf(AppLanguage.SYSTEM)
         private set
+    var stampLanguage by mutableStateOf(StampLanguage.FOLLOW_APP)
+        private set
 
     private var loaded = false
 
@@ -61,6 +63,7 @@ object AppSettings {
         saveGpsInExif = prefs.getBoolean(KEY_GPS, false)
         watermark = StampTemplate.loadWatermark(context.applicationContext)
         language = AppLanguage.load(context.applicationContext)
+        stampLanguage = StampLanguage.load(context.applicationContext)
         loaded = true
     }
 
@@ -89,8 +92,13 @@ object AppSettings {
         AppLanguage.save(context.applicationContext, value)
     }
 
-    /** Locale for dates and other stamp wording. */
-    fun locale(): java.util.Locale = language.toLocale()
+    fun setStampLanguage(context: Context, value: StampLanguage) {
+        stampLanguage = value
+        StampLanguage.save(context.applicationContext, value)
+    }
+
+    /** Locale for dates and other stamp wording: its own choice, else the app language. */
+    fun locale(): java.util.Locale = stampLanguage.toLocaleOrNull() ?: language.toLocale()
 
     fun setWatermark(context: Context, value: Boolean) {
         watermark = value

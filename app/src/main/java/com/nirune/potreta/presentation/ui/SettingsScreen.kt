@@ -23,6 +23,7 @@ import com.nirune.potreta.stamp.AppLanguage
 import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.DateStyle
 import com.nirune.potreta.stamp.JpegQuality
+import com.nirune.potreta.stamp.StampLanguage
 import com.nirune.potreta.stamp.StampFormat
 import androidx.compose.foundation.layout.padding
 
@@ -182,7 +183,7 @@ private fun StorageSettingsScreen(onBack: () -> Unit) {
 private fun LanguageSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     SettingsScaffold(title = stringResource(R.string.settings_language_title), onBack = onBack) {
-        SectionLabel(stringResource(R.string.settings_language_title))
+        SectionLabel(stringResource(R.string.language_section_app))
         ChoiceList {
             AppLanguage.entries.forEach { language ->
                 ChoiceRow(
@@ -196,6 +197,17 @@ private fun LanguageSettingsScreen(onBack: () -> Unit) {
                             context.findActivity()?.recreate()
                         }
                     }
+                )
+            }
+        }
+        SectionLabel(stringResource(R.string.language_section_stamp))
+        ChoiceList {
+            StampLanguage.entries.forEach { language ->
+                ChoiceRow(
+                    title = language.nativeName ?: stringResource(R.string.language_stamp_follow),
+                    subtitle = null,
+                    selected = language == AppSettings.stampLanguage,
+                    onClick = { AppSettings.setStampLanguage(context, language) }
                 )
             }
         }

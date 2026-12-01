@@ -17,7 +17,7 @@ An Android app that stamps the time, date, and address onto your photos. No ads,
 - 🏷️ **Potreta watermark**: the app logo and name in the bottom right corner. Optional and off by default.
 - ⭐ **Favorite addresses**: save a manually typed address and reuse it with one tap, in both gallery and camera mode.
 - 📍 **Nearby addresses**: pick an address from a list of places around you.
-- 🌐 **Language**: follow the system, or pick English or Indonesian. The stamp's weekday, month names, and labels follow it too.
+- 🌐 **Language**: follow the system, or pick English or Indonesian for the app. The stamp has its own language setting (same as the app by default), so the screens and the printed weekday, month names, and labels can differ.
 - ⚙️ **Settings**: light, dark, or system mode, eight color themes, time and date format, JPEG quality, and coordinates in EXIF.
 - 💾 **Storage**: results are saved to `Pictures/Potreta` through MediaStore. The original file is left untouched.
 - 🧾 **EXIF**: `DateTimeOriginal` stays the photo's original time. Optionally stores coordinates in the EXIF when shooting.
@@ -52,7 +52,7 @@ The gear icon on the gallery screen opens a list of categories:
 - 🕒 **Stamp**: 24 or 12 hour time, date style (template default, short, long, or numeric), and the watermark.
 - 📷 **Camera**: save GPS coordinates in EXIF.
 - 💾 **Storage**: JPEG quality High (95), Medium (85), or Data saver (70).
-- 🌐 **Language**: System, Bahasa Indonesia, or English.
+- 🌐 **Language**: the app language (System, Bahasa Indonesia, or English) and a separate stamp language (same as the app, Bahasa Indonesia, or English).
 
 ## 🔒 Privacy
 
@@ -119,7 +119,7 @@ Aplikasi Android untuk menambahkan stempel waktu, tanggal, dan alamat ke foto. T
 - 🏷️ **Watermark Potreta**: logo dan nama aplikasi di pojok kanan bawah. Opsional dan mati secara bawaan.
 - ⭐ **Alamat favorit**: simpan alamat yang diketik manual, lalu pakai lagi dengan satu ketukan, di Mode Galeri dan Kamera.
 - 📍 **Alamat terdekat**: pilih alamat dari daftar tempat di sekitar lokasi.
-- 🌐 **Bahasa**: ikuti sistem, atau pilih Inggris atau Indonesia. Nama hari, nama bulan, dan label pada stempel ikut berubah.
+- 🌐 **Bahasa**: ikuti sistem, atau pilih Inggris atau Indonesia untuk aplikasi. Stempel punya pengaturan bahasa sendiri (bawaannya sama dengan aplikasi), jadi layar dan nama hari, nama bulan, serta label yang tercetak bisa berbeda.
 - ⚙️ **Pengaturan**: mode terang, gelap, atau sistem, delapan tema warna, format jam dan tanggal, kualitas JPEG, dan koordinat di EXIF.
 - 💾 **Penyimpanan**: hasil masuk ke `Pictures/Potreta` lewat MediaStore. File asli tidak diubah.
 - 🧾 **EXIF**: `DateTimeOriginal` tetap waktu asli foto. Koordinat bisa disimpan di EXIF saat memotret (opsional).

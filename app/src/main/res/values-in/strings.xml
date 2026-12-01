@@ -135,7 +135,10 @@
     <string name="settings_language_title">Bahasa</string>
     <string name="settings_language_subtitle">Bahasa aplikasi dan stempel</string>
     <string name="language_system">Sistem</string>
-    <string name="language_note">Teks stempel, tanggal, dan aplikasi mengikuti bahasa ini. Layar aplikasi dimuat ulang saat bahasa diganti.</string>
+    <string name="language_section_app">Aplikasi</string>
+    <string name="language_section_stamp">Stempel</string>
+    <string name="language_stamp_follow">Sama dengan aplikasi</string>
+    <string name="language_note">Bahasa aplikasi mengubah tampilan layar dan memuat ulang halaman ini. Bahasa stempel menentukan nama hari, nama bulan, dan label yang tercetak di foto.</string>
 
     <string name="appearance_title">Tampilan</string>
     <string name="appearance_mode">Mode</string>

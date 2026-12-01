@@ -135,7 +135,10 @@
     <string name="settings_language_title">Language</string>
     <string name="settings_language_subtitle">App and stamp language</string>
     <string name="language_system">System</string>
-    <string name="language_note">The stamp text, dates and the app follow this language. The app restarts its screen when you change it.</string>
+    <string name="language_section_app">App</string>
+    <string name="language_section_stamp">Stamp</string>
+    <string name="language_stamp_follow">Same as the app</string>
+    <string name="language_note">The app language changes the screens and restarts this page. The stamp language sets the weekday and month names and the labels printed on photos.</string>
 
     <string name="appearance_title">Appearance</string>
     <string name="appearance_mode">Mode</string>

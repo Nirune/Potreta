@@ -32,6 +32,33 @@ enum class AppLanguage(val nativeName: String?, private val tag: String?) {
     }
 }
 
+/** Language of the stamp text and dates. FOLLOW_APP uses whatever the app language is. */
+enum class StampLanguage(val nativeName: String?, private val tag: String?) {
+    FOLLOW_APP(null, null),
+    INDONESIAN("Bahasa Indonesia", "in-ID"),
+    ENGLISH("English", "en");
+
+    /** Locale for this choice, or null when the app language should decide. */
+    fun toLocaleOrNull(): Locale? = tag?.let { Locale.forLanguageTag(it) }
+
+    companion object {
+        private const val PREFS = "app_settings"
+        private const val KEY_STAMP_LANGUAGE = "stamp_language"
+
+        fun fromName(value: String?): StampLanguage =
+            entries.firstOrNull { it.name == value } ?: FOLLOW_APP
+
+        fun load(context: Context): StampLanguage = fromName(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_STAMP_LANGUAGE, null)
+        )
+
+        fun save(context: Context, language: StampLanguage) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_STAMP_LANGUAGE, language.name).apply()
+        }
+    }
+}
+
 /** Wraps a context so its resources use the chosen app language. */
 object LocaleContext {
     fun wrap(base: Context): Context {

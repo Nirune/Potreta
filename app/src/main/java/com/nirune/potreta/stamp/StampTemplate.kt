@@ -8,6 +8,7 @@ enum class StampTemplate(val label: String) {
     PURE_GLASS("Pure Glass"),
     EDITORIAL("Editorial"),
     CLASSIC_GREEN("Classic Green"),
+    HUD("HUD"),
     KLASIK("Klasik");
 
     companion object {

@@ -118,6 +118,19 @@ object OverlayRenderer {
             )
             return
         }
+        if (template == StampTemplate.HUD) {
+            drawHud(
+                canvas = canvas,
+                width = width,
+                height = height,
+                time = time,
+                address = address,
+                code = code,
+                stampTimeMillis = stampTimeMillis,
+                iconContext = iconContext
+            )
+            return
+        }
         val u = resolveScale(width, height, address)
 
         val bottomMargin = minOf(BOTTOM_MARGIN_BASE * u, height * 0.075f)
@@ -1365,6 +1378,268 @@ object OverlayRenderer {
         canvas.restore()
     }
 
+    private val hudDayFormat = SimpleDateFormat("EEEE", Locale("id", "ID"))
+    private val hudDateFormat = SimpleDateFormat("d MMM yyyy", Locale("id", "ID"))
+
+    private const val HUD_CYAN = 0xFF3FD2F0.toInt()
+
+    // HUD sizes, in units of u.
+    private const val HUD_LEFT = 36f
+    private const val HUD_CAPSULE_H = 104f
+    private const val HUD_PANEL_H = 88f
+    private const val HUD_BADGE_HALF = 48f
+    private const val HUD_SLANT = 46f
+    private const val HUD_TIME_TEXT = 76f
+    private const val HUD_DATE_TEXT = 29f
+    private const val HUD_ADDR1_TEXT = 35f
+    private const val HUD_ADDR2_TEXT = 25f
+    private const val HUD_CODE_TEXT = 24f
+    private const val HUD_ADDR2_MAX_LINES = 2
+
+    /** HUD: time capsule with a cyan arc, slanted address panel with a diamond pin badge, code row. */
+    private fun drawHud(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        time: String,
+        address: String?,
+        code: String,
+        stampTimeMillis: Long,
+        iconContext: Context?
+    ) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 300f).coerceAtLeast(0.3f)
+        val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
+        val left = HUD_LEFT * u
+        val cyan = HUD_CYAN
+
+        fun paint(size: Float, alpha: Int, bold: Boolean): TextPaint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size * u
+                color = Color.argb(alpha, 255, 255, 255)
+                typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+                setShadowLayer(3f * u, 0f, 1f * u, Color.argb(110, 0, 0, 0))
+            }
+
+        val timePaint = paint(HUD_TIME_TEXT, 255, true)
+        val dayPaint = paint(HUD_DATE_TEXT, 255, false)
+        val datePaint = paint(HUD_DATE_TEXT, 255, false)
+        val addr1Paint = paint(HUD_ADDR1_TEXT, 255, true)
+        val addr2Paint = paint(HUD_ADDR2_TEXT, 200, false)
+        val codePaint = paint(HUD_CODE_TEXT, 205, true)
+
+        val dayLine = if (stampTimeMillis > 0L) hudDayFormat.format(Date(stampTimeMillis)) else ""
+        val dateLine = if (stampTimeMillis > 0L) hudDateFormat.format(Date(stampTimeMillis)) else ""
+
+        val capsuleH = HUD_CAPSULE_H * u
+        val codeRowH = 30f * u
+        val gapCapsule = 8f * u
+        val gapCode = 20f * u
+        val hasAddress = !address.isNullOrBlank()
+
+        // Address text: line 1 before the first comma, the rest wraps onto up to two lines.
+        val badgeHalf = HUD_BADGE_HALF * u
+        val slant = HUD_SLANT * u
+        val badgeCx = left + badgeHalf + 6f * u
+        val textLeft = badgeCx + badgeHalf + 22f * u
+        val maxText = (width - textLeft - slant - 80f * u).coerceAtLeast(80f * u)
+        val raw = address?.replace('\n', ' ')?.trim().orEmpty()
+        val comma = raw.indexOf(',')
+        val line1 = if (comma >= 0) raw.substring(0, comma).trim() else raw
+        val rest = if (comma >= 0) raw.substring(comma + 1).trim() else ""
+        val shown1 = ellipsizeTo(line1, addr1Paint, maxText)
+        val restLines = wrapText(rest, addr2Paint, maxText, HUD_ADDR2_MAX_LINES)
+        val a1 = addr1Paint.fontMetrics
+        val a2 = addr2Paint.fontMetrics
+        val a1H = a1.descent - a1.ascent
+        val a2LineH = (a2.descent - a2.ascent) + 2f * u
+        val blockH = a1H + if (restLines.isNotEmpty()) 4f * u + a2LineH * restLines.size else 0f
+        val panelH = max(HUD_PANEL_H * u, blockH + 36f * u)
+
+        // Stack from the bottom edge.
+        val bottom = height - bottomMargin
+        val codeCenter = bottom - codeRowH / 2f
+        val panelBottom = bottom - codeRowH - gapCode
+        val panelTop = panelBottom - panelH
+        val capsuleBottom = (if (hasAddress) panelTop else panelBottom) - gapCapsule
+        val capsuleTop = capsuleBottom - capsuleH
+
+        // A. Time capsule: dark fill, cyan arc on the left end, thin outline.
+        val padL = 42f * u
+        val padR = 36f * u
+        val sepGap = 26f * u
+        val timeW = timePaint.measureText(time)
+        val dateW = max(dayPaint.measureText(dayLine), datePaint.measureText(dateLine))
+        val capsuleW = padL + timeW + sepGap * 2f + 2f * u + dateW + padR
+        val capsuleRect = RectF(left, capsuleTop, left + capsuleW, capsuleBottom)
+        val capsulePath = Path().apply { addRoundRect(capsuleRect, capsuleH / 2f, capsuleH / 2f, Path.Direction.CW) }
+        canvas.drawPath(
+            capsulePath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                shader = LinearGradient(
+                    capsuleRect.left, 0f, capsuleRect.right, 0f,
+                    Color.argb(215, 4, 10, 14), Color.argb(120, 4, 10, 14), Shader.TileMode.CLAMP
+                )
+            }
+        )
+        canvas.drawPath(
+            capsulePath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f * u
+                color = Color.argb(70, 63, 210, 240)
+            }
+        )
+        canvas.drawArc(
+            RectF(capsuleRect.left, capsuleRect.top, capsuleRect.left + capsuleH, capsuleRect.bottom),
+            105f, 150f, false,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 4f * u
+                strokeCap = Paint.Cap.ROUND
+                color = cyan
+            }
+        )
+        val capsuleCenter = (capsuleTop + capsuleBottom) / 2f
+        val timeMetrics = timePaint.fontMetrics
+        val timeX = capsuleRect.left + padL
+        canvas.drawText(time, timeX, capsuleCenter - (timeMetrics.ascent + timeMetrics.descent) / 2f, timePaint)
+        val sepX = timeX + timeW + sepGap
+        canvas.drawLine(
+            sepX, capsuleCenter - 34f * u, sepX, capsuleCenter + 34f * u,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(150, 120, 190, 210)
+                strokeWidth = 2f * u
+            }
+        )
+        val dayM = dayPaint.fontMetrics
+        val lineH = dayM.descent - dayM.ascent
+        val dateTop = capsuleCenter - lineH - 1f * u
+        val dateX = sepX + sepGap
+        canvas.drawText(dayLine, dateX, dateTop - dayM.ascent, dayPaint)
+        canvas.drawText(dateLine, dateX, dateTop + lineH + 2f * u - dayM.ascent, datePaint)
+
+        // B. Address panel with a diamond pin badge on its left end.
+        if (hasAddress) {
+            val panelLeft = badgeCx
+            val textW = max(
+                addr1Paint.measureText(shown1),
+                restLines.maxOfOrNull { addr2Paint.measureText(it) } ?: 0f
+            )
+            val panelRight = textLeft + textW + slant + 40f * u
+
+            val panelPath = Path().apply {
+                moveTo(panelLeft, panelTop)
+                lineTo(panelRight, panelTop)
+                lineTo(panelRight - slant, panelBottom)
+                lineTo(panelLeft, panelBottom)
+                close()
+            }
+            canvas.drawPath(
+                panelPath,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    shader = LinearGradient(
+                        panelLeft, 0f, panelRight, 0f,
+                        Color.argb(215, 4, 10, 14), Color.argb(100, 4, 10, 14), Shader.TileMode.CLAMP
+                    )
+                }
+            )
+            canvas.drawPath(
+                panelPath,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2f * u
+                    strokeJoin = Paint.Join.ROUND
+                    color = Color.argb(170, 63, 210, 240)
+                }
+            )
+            // Three slashes riding the top edge near the slanted end.
+            val slashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 63, 210, 240) }
+            for (i in 0 until 3) {
+                val x0 = panelRight - 82f * u + i * 26f * u
+                canvas.drawPath(
+                    Path().apply {
+                        moveTo(x0, panelTop)
+                        lineTo(x0 + 12f * u, panelTop - 17f * u)
+                        lineTo(x0 + 24f * u, panelTop - 17f * u)
+                        lineTo(x0 + 12f * u, panelTop)
+                        close()
+                    },
+                    slashPaint
+                )
+            }
+
+            val panelCenter = (panelTop + panelBottom) / 2f
+            val textTop = panelCenter - blockH / 2f
+            canvas.drawText(shown1, textLeft, textTop - a1.ascent, addr1Paint)
+            restLines.forEachIndexed { i, line ->
+                canvas.drawText(
+                    line,
+                    textLeft,
+                    textTop + a1H + 4f * u + a2LineH * i - a2.ascent,
+                    addr2Paint
+                )
+            }
+
+            // Rounded diamond badge drawn after the panel so it covers its left end.
+            val badgeCy = panelCenter
+            val diamond = Path().apply {
+                moveTo(badgeCx, badgeCy - badgeHalf)
+                lineTo(badgeCx + badgeHalf, badgeCy)
+                lineTo(badgeCx, badgeCy + badgeHalf)
+                lineTo(badgeCx - badgeHalf, badgeCy)
+                close()
+            }
+            val rounded = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                pathEffect = android.graphics.CornerPathEffect(12f * u)
+            }
+            canvas.drawPath(
+                diamond,
+                Paint(rounded).apply {
+                    style = Paint.Style.FILL
+                    color = Color.argb(235, 6, 18, 24)
+                }
+            )
+            canvas.drawPath(
+                diamond,
+                Paint(rounded).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2.5f * u
+                    color = cyan
+                }
+            )
+            // Pin: filled teardrop with a dark hole.
+            val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cyan }
+            canvas.drawCircle(badgeCx, badgeCy - 6f * u, 14f * u, pinPaint)
+            canvas.drawPath(
+                Path().apply {
+                    moveTo(badgeCx - 12f * u, badgeCy + 2f * u)
+                    lineTo(badgeCx + 12f * u, badgeCy + 2f * u)
+                    lineTo(badgeCx, badgeCy + 22f * u)
+                    close()
+                },
+                pinPaint
+            )
+            canvas.drawCircle(
+                badgeCx, badgeCy - 6f * u, 5.5f * u,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(255, 6, 18, 24) }
+            )
+        }
+
+        // C. Code row at the very bottom.
+        val camSize = 30f * u
+        val codeLeft = left + 44f * u
+        drawIcon(iconContext, canvas, R.drawable.ic_pure_camera, codeLeft, codeCenter - camSize / 2f, camSize)
+        val cm = codePaint.fontMetrics
+        canvas.drawText(
+            code,
+            codeLeft + camSize + 14f * u,
+            codeCenter - (cm.ascent + cm.descent) / 2f,
+            codePaint
+        )
+    }
+
     private fun roundedPillPath(rect: RectF): Path = Path().apply {
         val radius = rect.height() / 2f
         addRoundRect(rect, radius, radius, Path.Direction.CW)
@@ -1387,6 +1662,34 @@ object OverlayRenderer {
                 color = Color.argb(140, 255, 255, 255)
             }
         )
+    }
+
+    /** Greedy word wrap into at most [maxLines] lines; the last line is ellipsized if text remains. */
+    private fun wrapText(text: String, paint: TextPaint, maxWidth: Float, maxLines: Int): List<String> {
+        if (text.isBlank()) return emptyList()
+        val words = text.split(' ').filter { it.isNotEmpty() }
+        val lines = mutableListOf<String>()
+        var current = ""
+        var index = 0
+        while (index < words.size && lines.size < maxLines) {
+            val word = words[index]
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (paint.measureText(candidate) <= maxWidth || current.isEmpty()) {
+                current = candidate
+                index++
+            } else {
+                lines.add(current)
+                current = ""
+            }
+        }
+        if (current.isNotEmpty() && lines.size < maxLines) lines.add(current)
+        if (index < words.size && lines.isNotEmpty()) {
+            val tail = lines.last() + " " + words.subList(index, words.size).joinToString(" ")
+            lines[lines.lastIndex] = ellipsizeTo(tail, paint, maxWidth)
+        } else if (lines.isNotEmpty()) {
+            lines[lines.lastIndex] = ellipsizeTo(lines.last(), paint, maxWidth)
+        }
+        return lines
     }
 
     private fun ellipsizeTo(text: String, paint: TextPaint, maxWidth: Float): String =

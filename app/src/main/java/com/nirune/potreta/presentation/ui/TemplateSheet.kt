@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.StampTemplate
 import java.util.Calendar
 
+private const val TEMPLATES_PER_ROW = 3
 private const val PREVIEW_WIDTH = 480
 private const val PREVIEW_HEIGHT = 360
 
@@ -87,42 +89,26 @@ fun TemplateSheet(
                     )
                 }
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TemplateCard(
-                    template = StampTemplate.LIQUID_GLASS,
-                    selected = selected == StampTemplate.LIQUID_GLASS,
-                    onSelect = onSelect,
-                    modifier = Modifier.weight(1f)
-                )
-                TemplateCard(
-                    template = StampTemplate.PURE_GLASS,
-                    selected = selected == StampTemplate.PURE_GLASS,
-                    onSelect = onSelect,
-                    modifier = Modifier.weight(1f)
-                )
-                TemplateCard(
-                    template = StampTemplate.EDITORIAL,
-                    selected = selected == StampTemplate.EDITORIAL,
-                    onSelect = onSelect,
-                    modifier = Modifier.weight(1f)
-                )
-                TemplateCard(
-                    template = StampTemplate.CLASSIC_GREEN,
-                    selected = selected == StampTemplate.CLASSIC_GREEN,
-                    onSelect = onSelect,
-                    modifier = Modifier.weight(1f)
-                )
-                TemplateCard(
-                    template = StampTemplate.KLASIK,
-                    selected = selected == StampTemplate.KLASIK,
-                    onSelect = onSelect,
-                    modifier = Modifier.weight(1f)
-                )
+            // Three cards per row so previews stay readable as templates are added.
+            StampTemplate.entries.chunked(TEMPLATES_PER_ROW).forEach { rowItems ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rowItems.forEach { item ->
+                        TemplateCard(
+                            template = item,
+                            selected = selected == item,
+                            onSelect = onSelect,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(TEMPLATES_PER_ROW - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }

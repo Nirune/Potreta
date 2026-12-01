@@ -105,6 +105,19 @@ object OverlayRenderer {
             )
             return
         }
+        if (template == StampTemplate.CLASSIC_GREEN) {
+            drawClassicGreen(
+                canvas = canvas,
+                width = width,
+                height = height,
+                time = time,
+                address = address,
+                code = code,
+                stampTimeMillis = stampTimeMillis,
+                iconContext = iconContext
+            )
+            return
+        }
         val u = resolveScale(width, height, address)
 
         val bottomMargin = minOf(BOTTOM_MARGIN_BASE * u, height * 0.075f)
@@ -1062,6 +1075,296 @@ object OverlayRenderer {
         )
     }
 
+    // Classic Green: serif editorial panel with a dark green translucent card.
+    private val CG_FOREST = 0xFF243D30.toInt()
+    private val CG_SAGE = 0xFFA8BBA5.toInt()
+    private val CG_IVORY = 0xFFF3F0E5.toInt()
+
+    private const val CG_TIME_TEXT = 96f
+    private const val CG_DAY_TEXT = 38f
+    private const val CG_DATE_TEXT = 32f
+    private const val CG_ADDR1_TEXT = 34f
+    private const val CG_ADDR2_TEXT = 27f
+    private const val CG_CODE_TEXT = 32f
+    private const val CG_PAD_H = 36f
+    private const val CG_PAD_V = 26f
+    private const val CG_LEAF = 52f
+    private const val CG_RULE_H = 92f
+    private const val CG_CODE_ROW = 46f
+    private const val CG_CODE_GAP = 14f
+
+    /** Serif panel with forest/sage/ivory accents and a bare code row below. */
+    private fun drawClassicGreen(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        time: String,
+        address: String?,
+        code: String,
+        stampTimeMillis: Long,
+        iconContext: Context?
+    ) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 320f).coerceAtLeast(0.3f)
+        val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
+        val hasAddress = !address.isNullOrBlank()
+        val serif = Typeface.SERIF
+
+        fun paint(size: Float, color: Int, bold: Boolean = false): TextPaint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size * u
+                this.color = color
+                typeface = if (bold) {
+                    Typeface.create(serif, Typeface.BOLD)
+                } else {
+                    Typeface.create(serif, Typeface.NORMAL)
+                }
+                setShadowLayer(2f * u, 0f, 1f * u, Color.argb(110, 0, 0, 0))
+            }
+
+        val timePaint = paint(CG_TIME_TEXT, CG_IVORY)
+        val dayPaint = paint(CG_DAY_TEXT, CG_IVORY)
+        val datePaint = paint(CG_DATE_TEXT, CG_IVORY)
+        val addr1Paint = paint(CG_ADDR1_TEXT, CG_IVORY)
+        val addr2Paint = paint(CG_ADDR2_TEXT, CG_SAGE)
+        val codePaint = paint(CG_CODE_TEXT, CG_IVORY)
+
+        val dayLine = if (stampTimeMillis > 0L) {
+            pureDayFormat.format(Date(stampTimeMillis)).removeSuffix(",")
+        } else {
+            ""
+        }
+        val dateLine = if (stampTimeMillis > 0L) pureDateFormat.format(Date(stampTimeMillis)) else ""
+
+        // Address split at the first comma, same convention as the other templates.
+        val raw = address?.replace('\n', ' ')?.trim().orEmpty()
+        val comma = raw.indexOf(',')
+        val addrLine1 = if (comma >= 0) raw.substring(0, comma).trim() else raw
+        val addrLine2 = if (comma >= 0) raw.substring(comma + 1).trim().ifBlank { null } else null
+
+        val padH = CG_PAD_H * u
+        val padV = CG_PAD_V * u
+        val leafSize = CG_LEAF * u
+        val ruleH = CG_RULE_H * u
+        val timeMetrics = timePaint.fontMetrics
+        val dayMetrics = dayPaint.fontMetrics
+        val dateMetrics = datePaint.fontMetrics
+        val dateColHeight = (dayMetrics.descent - dayMetrics.ascent) +
+            4f * u + (dateMetrics.descent - dateMetrics.ascent)
+        val timeRowHeight = max(
+            timeMetrics.descent - timeMetrics.ascent,
+            max(dateColHeight, leafSize)
+        )
+
+        val pinSize = 34f * u
+        val pinGap = 26f * u
+        val addrLine1H = -addr1Paint.fontMetrics.ascent + addr1Paint.fontMetrics.descent
+        val addrLine2H = if (addrLine2 != null) {
+            -addr2Paint.fontMetrics.ascent + addr2Paint.fontMetrics.descent
+        } else {
+            0f
+        }
+        val addrBlockHeight = if (hasAddress) {
+            maxOf(pinSize, addrLine1H + 6f * u + addrLine2H)
+        } else {
+            0f
+        }
+        val ruleGap = 20f * u
+
+        // Panel width from the widest row, clamped so long text is cut not clipped.
+        val timeRowWidth = leafSize + 22f * u + timePaint.measureText(time) + 30f * u +
+            1.5f * u + 30f * u + max(dayPaint.measureText(dayLine), datePaint.measureText(dateLine))
+        val addrInnerMax = (width * 0.62f).coerceAtLeast(240f * u)
+        val shownAddr1 = ellipsizeTo(addrLine1, addr1Paint, addrInnerMax - pinSize - pinGap)
+        val shownAddr2 = addrLine2?.let { ellipsizeTo(it, addr2Paint, addrInnerMax - pinSize - pinGap) }
+        val addrRowWidth = if (hasAddress) {
+            pinSize + pinGap + maxOf(
+                addr1Paint.measureText(shownAddr1),
+                shownAddr2?.let { addr2Paint.measureText(it) } ?: 0f
+            )
+        } else {
+            0f
+        }
+        val panelWidth = (max(timeRowWidth, addrRowWidth) + 2 * padH)
+            .coerceIn(560f * u, (width - 54f * u).coerceAtLeast(560f * u))
+
+        val codeRowHeight = CG_CODE_ROW * u
+        val codeGap = CG_CODE_GAP * u
+        val panelBottom = height - bottomMargin - codeRowHeight - codeGap
+        val panelTop = panelBottom - (padV + timeRowHeight + ruleGap + 1.5f * u + ruleGap +
+            addrBlockHeight + padV)
+        val left = 27f * u
+        val radius = 26f * u
+
+        // Dark fading scrim behind the whole block (panel + code row), no card edges.
+        val scrimTop = panelTop
+        val scrimBottom = panelBottom + codeGap + codeRowHeight + 10f * u
+        val scrimRight = left + panelWidth * 0.62f
+        val bigR = 90f * u
+        val ruleY = panelTop + padV + timeRowHeight + ruleGap
+        canvas.save()
+        canvas.clipPath(
+            Path().apply {
+                moveTo(left + bigR, scrimTop)
+                lineTo(left + panelWidth, scrimTop)
+                lineTo(left + panelWidth, scrimBottom)
+                lineTo(left, scrimBottom)
+                lineTo(left, scrimTop + bigR)
+                quadTo(left, scrimTop, left + bigR, scrimTop)
+                close()
+            }
+        )
+        canvas.drawRect(
+            left, scrimTop, left + panelWidth, scrimBottom,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    left, 0f, left + panelWidth, 0f,
+                    intArrayOf(Color.argb(150, 10, 18, 13), Color.argb(150, 10, 18, 13), Color.argb(0, 10, 18, 13)),
+                    floatArrayOf(0f, scrimRight / (left + panelWidth) - left / (left + panelWidth), 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
+        canvas.restore()
+
+        // Editorial frame: big round top-left corner, square bottom-left, round
+        // bottom-right rising up. Top line stops partway, like the reference.
+        val frameStroke = 2.5f * u
+        val topEnd = left + panelWidth * 0.62f
+        val frame = Path().apply {
+            moveTo(topEnd, panelTop)
+            lineTo(left + bigR, panelTop)
+            quadTo(left, panelTop, left, panelTop + bigR)
+            lineTo(left, panelBottom)
+            lineTo(left + panelWidth - bigR, panelBottom)
+            quadTo(left + panelWidth, panelBottom, left + panelWidth, ruleY)
+        }
+        canvas.drawPath(
+            frame,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = frameStroke
+                color = CG_SAGE
+            }
+        )
+
+        var cursor = panelTop + padV
+        val timeCenter = cursor + timeRowHeight / 2f
+
+        // Small sage leaf sprig ornament.
+        drawLeafSprig(canvas, left + padH, timeCenter, leafSize, CG_SAGE)
+
+        // Big serif time, vertical rule, date column.
+        val timeLeft = left + padH + leafSize + 22f * u
+        canvas.drawText(time, timeLeft, timeCenter - (timeMetrics.ascent + timeMetrics.descent) / 2f, timePaint)
+        val ruleX = timeLeft + timePaint.measureText(time) + 30f * u
+        canvas.drawLine(
+            ruleX,
+            timeCenter - ruleH / 2f,
+            ruleX,
+            timeCenter + ruleH / 2f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeWidth = 2.5f * u
+                color = CG_SAGE
+            }
+        )
+        val dateLeft = ruleX + 30f * u
+        val dateColTop = timeCenter - dateColHeight / 2f
+        canvas.drawText(dayLine, dateLeft, dateColTop - dayMetrics.ascent, dayPaint)
+        canvas.drawText(
+            dateLine,
+            dateLeft,
+            dateColTop - dateMetrics.ascent + (dayMetrics.descent - dayMetrics.ascent) + 4f * u,
+            datePaint
+        )
+
+        // Horizontal rule between the time row and the location block.
+        cursor += timeRowHeight + ruleGap
+        canvas.drawLine(
+            left + padH,
+            cursor,
+            left + panelWidth,
+            cursor,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeWidth = 2.5f * u
+                color = CG_SAGE
+            }
+        )
+
+        // Location block, always inside the frame.
+        if (hasAddress) {
+            cursor += ruleGap
+            val addrCenter = cursor + addrBlockHeight / 2f
+            drawIcon(
+                iconContext, canvas, R.drawable.ic_pure_pin,
+                left + padH, addrCenter - pinSize / 2f, pinSize, CG_SAGE
+            )
+            val textLeft = left + padH + pinSize + pinGap
+            val textTop = addrCenter - addrBlockHeight / 2f
+            canvas.drawText(shownAddr1, textLeft, textTop - addr1Paint.fontMetrics.ascent, addr1Paint)
+            if (shownAddr2 != null) {
+                canvas.drawText(
+                    shownAddr2,
+                    textLeft,
+                    textTop + addrLine1H + 6f * u - addr2Paint.fontMetrics.ascent,
+                    addr2Paint
+                )
+            }
+        }
+
+        // Bare code row below the panel.
+        val codeCenter = panelBottom + codeGap + codeRowHeight / 2f
+        val camSize = 36f * u
+        drawIcon(
+            iconContext, canvas, R.drawable.ic_pure_camera,
+            left + 12f * u, codeCenter - camSize / 2f, camSize, CG_SAGE
+        )
+        val codeMetrics = codePaint.fontMetrics
+        canvas.drawText(
+            code,
+            left + 12f * u + camSize + 20f * u,
+            codeCenter - (codeMetrics.ascent + codeMetrics.descent) / 2f,
+            codePaint
+        )
+    }
+
+    /** Single plain leaf: filled almond shape with a stem, tilted up to the right. */
+    private fun drawLeafSprig(canvas: Canvas, centerX: Float, centerY: Float, size: Float, color: Int) {
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.FILL
+        }
+        val vein = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = CG_FOREST
+            style = Paint.Style.STROKE
+            strokeWidth = size * 0.04f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val stem = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = size * 0.06f
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.save()
+        canvas.translate(centerX, centerY)
+        canvas.rotate(35f)
+        val h = size * 0.5f
+        val w = size * 0.26f
+        // Leaf body from base (0, h*0.7) to tip (0, -h).
+        canvas.drawPath(
+            Path().apply {
+                moveTo(0f, h * 0.7f)
+                cubicTo(-w * 1.5f, h * 0.35f, -w * 1.3f, -h * 0.5f, 0f, -h)
+                cubicTo(w * 1.3f, -h * 0.5f, w * 1.5f, h * 0.35f, 0f, h * 0.7f)
+                close()
+            },
+            fill
+        )
+        canvas.drawLine(0f, h * 0.55f, 0f, -h * 0.65f, vein)
+        canvas.drawLine(0f, h * 0.7f, 0f, h, stem)
+        canvas.restore()
+    }
+
     private fun roundedPillPath(rect: RectF): Path = Path().apply {
         val radius = rect.height() / 2f
         addRoundRect(rect, radius, radius, Path.Direction.CW)
@@ -1099,7 +1402,8 @@ object OverlayRenderer {
         resId: Int,
         left: Float,
         top: Float,
-        size: Float
+        size: Float,
+        tint: Int = Color.WHITE
     ) {
         if (context == null) return
         val drawable = context.getDrawable(resId) ?: return
@@ -1109,7 +1413,7 @@ object OverlayRenderer {
             (left + size).toInt(),
             (top + size).toInt()
         )
-        drawable.setTint(Color.WHITE)
+        drawable.setTint(tint)
         drawable.draw(canvas)
     }
 }

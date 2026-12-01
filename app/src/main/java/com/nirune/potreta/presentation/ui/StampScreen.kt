@@ -105,6 +105,7 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
     var showAddressSheet by rememberSaveable { mutableStateOf(false) }
     var showTimeSheet by rememberSaveable { mutableStateOf(false) }
     var showTemplateSheet by rememberSaveable { mutableStateOf(false) }
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -214,7 +215,8 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
                     onEditTime = {
                         showTimeSheet = true
                     },
-                    onEditTemplate = { showTemplateSheet = true }
+                    onEditTemplate = { showTemplateSheet = true },
+                    onEditFilter = { showFilterSheet = true }
                 )
             }
             // Floating above the content, below the top bar, so the save button
@@ -252,6 +254,15 @@ fun StampScreen(viewModel: StampViewModel, onOpenCamera: () -> Unit = {}) {
                 showTimeSheet = false
             },
             onDismiss = { showTimeSheet = false }
+        )
+    }
+
+    if (showFilterSheet) {
+        FilterSheet(
+            selected = viewModel.filter,
+            onSelect = viewModel::onFilterChanged,
+            onCompare = viewModel::onCompareChanged,
+            onDismiss = { showFilterSheet = false }
         )
     }
 
@@ -499,7 +510,8 @@ private fun ControlPanel(
     viewModel: StampViewModel,
     onEditAddress: () -> Unit,
     onEditTime: () -> Unit,
-    onEditTemplate: () -> Unit
+    onEditTemplate: () -> Unit,
+    onEditFilter: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -537,14 +549,27 @@ private fun ControlPanel(
                 enabled = !viewModel.isSaving
             )
         }
-        SettingsCard(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            label = "Templat",
-            value = viewModel.template.label,
-            onClick = onEditTemplate,
-            drawableRes = R.drawable.ic_template,
-            enabled = !viewModel.isSaving
-        )
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SettingsCard(
+                modifier = Modifier.weight(1f),
+                label = "Templat",
+                value = viewModel.template.label,
+                onClick = onEditTemplate,
+                drawableRes = R.drawable.ic_template,
+                enabled = !viewModel.isSaving
+            )
+            SettingsCard(
+                modifier = Modifier.weight(1f),
+                label = "Filter",
+                value = viewModel.filter.label,
+                onClick = onEditFilter,
+                drawableRes = R.drawable.ic_filter,
+                enabled = !viewModel.isSaving
+            )
+        }
 
         val addressNotFromPhoto = viewModel.showAddress &&
             viewModel.addressSourceMode != StampAddressSource.PHOTO

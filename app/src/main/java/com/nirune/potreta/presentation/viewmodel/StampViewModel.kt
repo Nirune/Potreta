@@ -18,6 +18,7 @@ import com.nirune.potreta.stamp.AddressResolver
 import com.nirune.potreta.stamp.BitmapLoader
 import com.nirune.potreta.stamp.LocationProvider
 import com.nirune.potreta.stamp.OverlayRenderer
+import com.nirune.potreta.stamp.PhotoFilter
 import com.nirune.potreta.stamp.PhotoCode
 import com.nirune.potreta.stamp.PhotoMeta
 import com.nirune.potreta.stamp.PhotoUris
@@ -88,6 +89,11 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     var template by mutableStateOf(StampTemplate.load(application))
         private set
     var watermark by mutableStateOf(StampTemplate.loadWatermark(application))
+        private set
+    var filter by mutableStateOf(PhotoFilter.load(application))
+        private set
+    /** True while the user holds "Bandingkan": preview shows the photo without a filter. */
+    var compareOriginal by mutableStateOf(false)
         private set
 
     private var overrides by mutableStateOf<Map<Uri, PhotoOverride>>(emptyMap())
@@ -294,6 +300,18 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         refreshPreview()
     }
 
+    fun onFilterChanged(value: PhotoFilter) {
+        filter = value
+        PhotoFilter.save(getApplication(), value)
+        refreshPreview()
+    }
+
+    fun onCompareChanged(value: Boolean) {
+        if (compareOriginal == value) return
+        compareOriginal = value
+        refreshPreview()
+    }
+
     fun onWatermarkChanged(value: Boolean) {
         watermark = value
         StampTemplate.saveWatermark(getApplication(), value)
@@ -466,6 +484,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         val bitmap = BitmapLoader.decodeFull(context, uri)
                         try {
+                            filter.applyInPlace(bitmap)
                             OverlayRenderer.draw(
                                 canvas = Canvas(bitmap),
                                 width = bitmap.width,
@@ -574,6 +593,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun drawStamp(bitmap: Bitmap, info: PreparedPhoto, stampTime: Long) {
         val address = addressFor(previewUri)
+        if (!compareOriginal) filter.applyInPlace(bitmap)
         OverlayRenderer.draw(
             canvas = Canvas(bitmap),
             width = bitmap.width,

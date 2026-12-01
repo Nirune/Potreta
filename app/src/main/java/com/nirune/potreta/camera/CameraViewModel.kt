@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nirune.potreta.stamp.BitmapLoader
 import com.nirune.potreta.stamp.OverlayRenderer
+import com.nirune.potreta.stamp.PhotoFilter
 import com.nirune.potreta.stamp.PhotoCode
 import com.nirune.potreta.stamp.PhotoMeta
 import com.nirune.potreta.stamp.StampSaver
@@ -54,6 +55,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     var template by mutableStateOf(StampTemplate.load(application))
         private set
     var watermark by mutableStateOf(StampTemplate.loadWatermark(application))
+        private set
+    var filter by mutableStateOf(PhotoFilter.load(application))
+        private set
+    /** True while the user holds "Bandingkan": the live preview drops the filter. */
+    var compareOriginal by mutableStateOf(false)
         private set
     var saveCoordinatesInExif by mutableStateOf(false)
         private set
@@ -121,6 +127,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun onTemplateChanged(value: StampTemplate) {
         template = value
         StampTemplate.save(getApplication(), value)
+    }
+
+    fun onFilterChanged(value: PhotoFilter) {
+        filter = value
+        PhotoFilter.save(getApplication(), value)
+    }
+
+    fun onCompareChanged(value: Boolean) {
+        compareOriginal = value
     }
 
     fun onWatermarkChanged(value: Boolean) {
@@ -214,6 +229,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val decoded = BitmapLoader.decodeJpegBytes(jpeg)
         val bitmap = cropToAspect(decoded, targetAspect)
         try {
+            filter.applyInPlace(bitmap)
             OverlayRenderer.draw(
                 canvas = Canvas(bitmap),
                 width = bitmap.width,

@@ -5,9 +5,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.util.Rational
 import android.view.OrientationEventListener
 import android.view.Surface
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -126,11 +129,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.nirune.potreta.R
 import com.nirune.potreta.presentation.ui.AddressPickerModel
 import com.nirune.potreta.presentation.ui.AddressPickerView
+import com.nirune.potreta.presentation.ui.FilterSheet
 import com.nirune.potreta.presentation.ui.ManualAddressFavorites
 import com.nirune.potreta.presentation.ui.NearbyPickerEntry
 import com.nirune.potreta.presentation.ui.ProvideTextToolbar
 import com.nirune.potreta.presentation.ui.TemplateSheet
 import com.nirune.potreta.stamp.OverlayRenderer
+import com.nirune.potreta.stamp.PhotoFilter
 import com.nirune.potreta.stamp.PhotoMeta
 import java.util.Calendar
 import java.util.TimeZone
@@ -264,7 +269,19 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
+            // TextureView mode so a hardware layer paint can colour the live preview.
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
+    }
+    val activeFilter = if (viewModel.compareOriginal) PhotoFilter.ORIGINAL else viewModel.filter
+    // Always keep a hardware layer on the preview, even with no filter: a bare TextureView
+    // flashes black when it leaves the screen, a layered one holds its last frame.
+    LaunchedEffect(activeFilter) {
+        val matrix = activeFilter.colorMatrix()
+        previewView.setLayerType(
+            View.LAYER_TYPE_HARDWARE,
+            Paint().apply { if (matrix != null) colorFilter = ColorMatrixColorFilter(matrix) }
+        )
     }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashMode by remember { mutableStateOf(FlashUiMode.OFF) }
@@ -275,6 +292,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     var showAddressSheet by remember { mutableStateOf(false) }
     var showTimeSheet by remember { mutableStateOf(false) }
     var showTemplateSheet by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var previewUseCase by remember { mutableStateOf<Preview?>(null) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
@@ -585,6 +603,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                             flashMode = next
                         },
                         onTemplateClick = { showTemplateSheet = true },
+                        filterActive = viewModel.filter != PhotoFilter.ORIGINAL,
+                        onFilterClick = { showFilterSheet = true },
                         onRatioClick = { showRatioPicker = true },
                         onSwitchCamera = {
                             lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
@@ -698,6 +718,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                             flashMode = next
                         },
                         onTemplateClick = { showTemplateSheet = true },
+                        filterActive = viewModel.filter != PhotoFilter.ORIGINAL,
+                        onFilterClick = { showFilterSheet = true },
                         onRatioClick = { showRatioPicker = true },
                         onSwitchCamera = {
                             lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
@@ -802,6 +824,15 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 showTimeSheet = false
             },
             onDismiss = { showTimeSheet = false }
+        )
+    }
+
+    if (showFilterSheet) {
+        FilterSheet(
+            selected = viewModel.filter,
+            onSelect = viewModel::onFilterChanged,
+            onCompare = viewModel::onCompareChanged,
+            onDismiss = { showFilterSheet = false }
         )
     }
 
@@ -958,6 +989,8 @@ private fun CameraTopBar(
     uiRotation: Int,
     onFlashClick: () -> Unit,
     onTemplateClick: () -> Unit,
+    filterActive: Boolean,
+    onFilterClick: () -> Unit,
     onRatioClick: () -> Unit,
     onSwitchCamera: () -> Unit
 ) {
@@ -990,6 +1023,16 @@ private fun CameraTopBar(
                 contentDescription = "Templat",
                 enabled = true,
                 onClick = onTemplateClick
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        OrientationRotator(degrees = uiRotation) {
+            IconCircleButton(
+                drawableRes = R.drawable.ic_filter,
+                contentDescription = "Filter",
+                enabled = true,
+                tint = if (filterActive) Color(0xFFF5B800) else Color.White,
+                onClick = onFilterClick
             )
         }
         Spacer(modifier = Modifier.weight(1f))

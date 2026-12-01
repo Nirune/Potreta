@@ -92,7 +92,7 @@ object LocationProvider {
     private fun toCoordinates(location: Location): DoubleArray {
         val lat = location.latitude
         val lon = location.longitude
-        if (!lat.isFinite() || !lon.isFinite()) throw IllegalStateException("Lokasi tidak valid")
+        if (!lat.isFinite() || !lon.isFinite()) throw IllegalStateException("Invalid location")
         return doubleArrayOf(lat, lon)
     }
 }

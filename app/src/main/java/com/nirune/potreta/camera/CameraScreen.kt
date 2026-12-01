@@ -117,6 +117,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -155,11 +156,11 @@ import kotlin.math.sin
 private const val PREVIEW_CODE_PLACEHOLDER = "00000000000000"
 private const val OVERLAY_LONG_SIDE = 1600
 
-private enum class FlashUiMode(val label: String, val contentDesc: String) {
-    OFF("Mati", "Flash mati"),
-    AUTO("Auto", "Flash auto"),
-    ON("Nyala", "Flash nyala"),
-    TORCH("Senter", "Senter nyala");
+private enum class FlashUiMode(val labelRes: Int, val contentDescRes: Int) {
+    OFF(R.string.camera_flash_off, R.string.camera_flash_off_desc),
+    AUTO(R.string.camera_flash_auto, R.string.camera_flash_auto_desc),
+    ON(R.string.camera_flash_on, R.string.camera_flash_on_desc),
+    TORCH(R.string.camera_flash_torch, R.string.camera_flash_torch_desc);
 
     fun toImageCapture(): Int = when (this) {
         AUTO -> ImageCapture.FLASH_MODE_AUTO
@@ -285,7 +286,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashMode by remember { mutableStateOf(FlashUiMode.OFF) }
-    var flashLabel by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var flashLabel by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     var ratio by remember { mutableStateOf(CameraRatio.load(context)) }
     var previousRatio by remember { mutableStateOf(ratio) }
     var showRatioPicker by remember { mutableStateOf(false) }
@@ -366,7 +367,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
             imageCapture = capture
             cameraError = null
         }.onFailure { error ->
-            android.util.Log.e("StampelCamera", "Rebind ratio ${ratio.label} failed", error)
+            android.util.Log.e("StampelCamera", "Rebind ratio ${ratio.name} failed", error)
             if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
                 lensFacing = CameraSelector.LENS_FACING_BACK
             } else if (ratio != previousRatio) {
@@ -374,9 +375,14 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 val fallback = previousRatio
                 ratio = fallback
                 CameraRatio.save(context, fallback)
-                Toast.makeText(context, "Rasio tidak didukung", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.camera_ratio_unsupported),
+                    Toast.LENGTH_SHORT
+                ).show()
             } else {
-                cameraError = error.message ?: "Kamera tidak tersedia"
+                cameraError = error.message
+                    ?: context.getString(R.string.camera_unavailable)
                 imageCapture = null
             }
         }
@@ -403,7 +409,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                                 flashMode = FlashUiMode.OFF
                                 Toast.makeText(
                                     context,
-                                    "Senter tidak bisa dinyalakan",
+                                    context.getString(R.string.camera_torch_failed),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -412,7 +418,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         flashMode = FlashUiMode.OFF
                         Toast.makeText(
                             context,
-                            "Senter tidak bisa dinyalakan",
+                            context.getString(R.string.camera_torch_failed),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -590,7 +596,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         flashMode = flashMode,
                         flashLabel = flashLabel,
                         flashAvailable = flashAvailable,
-                        ratioLabel = ratio.label,
+                        ratioLabel = stringResource(ratio.labelRes),
                         uiRotation = uiRotation,
                         onFlashClick = {
                             val next = when (flashMode) {
@@ -599,7 +605,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                                 FlashUiMode.ON -> FlashUiMode.TORCH
                                 else -> FlashUiMode.OFF
                             }
-                            flashLabel = System.currentTimeMillis() to next.label
+                            flashLabel = System.currentTimeMillis() to next.labelRes
                             flashMode = next
                         },
                         onTemplateClick = { showTemplateSheet = true },
@@ -705,7 +711,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         flashMode = flashMode,
                         flashLabel = flashLabel,
                         flashAvailable = flashAvailable,
-                        ratioLabel = ratio.label,
+                        ratioLabel = stringResource(ratio.labelRes),
                         uiRotation = uiRotation,
                         onFlashClick = {
                             val next = when (flashMode) {
@@ -714,7 +720,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                                 FlashUiMode.ON -> FlashUiMode.TORCH
                                 else -> FlashUiMode.OFF
                             }
-                            flashLabel = System.currentTimeMillis() to next.label
+                            flashLabel = System.currentTimeMillis() to next.labelRes
                             flashMode = next
                         },
                         onTemplateClick = { showTemplateSheet = true },
@@ -983,7 +989,7 @@ private fun FocusReticle(reticle: ReticleState?, onFinished: () -> Unit) {
 @Composable
 private fun CameraTopBar(
     flashMode: FlashUiMode,
-    flashLabel: Pair<Long, String>?,
+    flashLabel: Pair<Long, Int>?,
     flashAvailable: Boolean,
     ratioLabel: String,
     uiRotation: Int,
@@ -1010,7 +1016,7 @@ private fun CameraTopBar(
                 )
                 if (flashLabel != null) {
                     FlashModeLabel(
-                        text = flashLabel.second,
+                        text = stringResource(flashLabel.second),
                         modifier = Modifier.align(Alignment.TopStart)
                     )
                 }
@@ -1020,7 +1026,7 @@ private fun CameraTopBar(
         OrientationRotator(degrees = uiRotation) {
             IconCircleButton(
                 drawableRes = R.drawable.ic_template,
-                contentDescription = "Templat",
+                contentDescription = stringResource(R.string.common_template),
                 enabled = true,
                 onClick = onTemplateClick
             )
@@ -1029,7 +1035,7 @@ private fun CameraTopBar(
         OrientationRotator(degrees = uiRotation) {
             IconCircleButton(
                 drawableRes = R.drawable.ic_filter,
-                contentDescription = "Filter",
+                contentDescription = stringResource(R.string.common_filter),
                 enabled = true,
                 tint = if (filterActive) Color(0xFFF5B800) else Color.White,
                 onClick = onFilterClick
@@ -1043,7 +1049,7 @@ private fun CameraTopBar(
         OrientationRotator(degrees = uiRotation) {
             IconCircleButton(
                 drawableRes = R.drawable.ic_switch_camera,
-                contentDescription = "Ganti kamera",
+                contentDescription = stringResource(R.string.camera_switch_lens),
                 enabled = true,
                 onClick = onSwitchCamera
             )
@@ -1070,7 +1076,7 @@ private fun FlashIconButton(
     Box(contentAlignment = Alignment.Center) {
         IconCircleButton(
             drawableRes = drawableRes,
-            contentDescription = flashMode.contentDesc,
+            contentDescription = stringResource(flashMode.contentDescRes),
             enabled = available,
             alpha = if (available) 1f else 0.4f,
             tint = tint,
@@ -1191,7 +1197,7 @@ private fun RatioPill(
             ) {
                 OrientationRotator(degrees = uiRotation) {
                     Text(
-                        text = option.label,
+                        text = stringResource(option.labelRes),
                         color = if (active) Color.White else Color.White.copy(alpha = 0.75f),
                         style = MaterialTheme.typography.titleSmall
                     )
@@ -1238,11 +1244,14 @@ private fun CameraBottomZone(
     ) {
         if (viewModel.isMockDetected) {
             StatusText(
-                text = "Lokasi palsu terdeteksi. Pakai alamat manual.",
+                text = stringResource(R.string.camera_fake_location),
                 color = Color(0xFFFFD54F)
             )
         } else if (viewModel.searching) {
-            StatusText(text = "Mencari lokasi...", color = Color.White)
+            StatusText(
+                text = stringResource(R.string.camera_searching_location),
+                color = Color.White
+            )
         }
         if (cameraError != null) {
             StatusText(text = cameraError, color = Color(0xFFFF8A80))
@@ -1284,7 +1293,7 @@ private fun LocationButton(hasManual: Boolean, onClick: () -> Unit) {
             )
             Image(
                 painter = painterResource(id = R.drawable.ic_location),
-                contentDescription = "Alamat dan opsi",
+                contentDescription = stringResource(R.string.camera_address_options),
                 modifier = Modifier.size(28.dp),
                 colorFilter = ColorFilter.tint(Color.White)
             )
@@ -1317,7 +1326,7 @@ private fun ClockButton(hasManual: Boolean, onClick: () -> Unit) {
             )
             Image(
                 painter = painterResource(id = R.drawable.ic_clock),
-                contentDescription = "Waktu stempel",
+                contentDescription = stringResource(R.string.camera_stamp_time),
                 modifier = Modifier.size(28.dp),
                 colorFilter = ColorFilter.tint(Color.White)
             )
@@ -1382,15 +1391,15 @@ private fun CameraAddressSheet(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Alamat dan opsi",
+                    text = stringResource(R.string.camera_address_options),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 OutlinedTextField(
                     value = manualAddress,
                     onValueChange = onManualAddressChanged,
-                    label = { Text("Alamat manual (opsional)") },
-                    supportingText = { Text("Kosongkan untuk pakai alamat dari GPS") },
+                    label = { Text(stringResource(R.string.manual_address_hint)) },
+                    supportingText = { Text(stringResource(R.string.camera_address_helper)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 1,
                     maxLines = 3
@@ -1405,7 +1414,7 @@ private fun CameraAddressSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Simpan koordinat di EXIF",
+                        text = stringResource(R.string.camera_save_exif),
                         color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f)
@@ -1420,7 +1429,7 @@ private fun CameraAddressSheet(
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Text("Selesai")
+                    Text(stringResource(R.string.common_done))
                 }
             }
             }
@@ -1463,18 +1472,18 @@ private fun CameraTimeSheet(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = "Waktu stempel",
+                text = stringResource(R.string.camera_stamp_time),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             CameraTimeOptionRow(
-                label = "Otomatis",
+                label = stringResource(R.string.camera_time_auto),
                 selected = selectedMode == CameraTimeMode.AUTO,
                 onClick = { draftMode = CameraTimeMode.AUTO.name }
             )
             CameraTimeOptionRow(
-                label = "Manual",
+                label = stringResource(R.string.common_manual),
                 selected = selectedMode == CameraTimeMode.MANUAL,
                 onClick = {
                     if (draftMode != CameraTimeMode.MANUAL.name) {
@@ -1491,12 +1500,12 @@ private fun CameraTimeSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     CameraTimeValueRow(
-                        label = "Tanggal",
+                        label = stringResource(R.string.common_date),
                         value = PhotoMeta.dateText(draftTime),
                         onClick = { showDatePicker = true }
                     )
                     CameraTimeValueRow(
-                        label = "Jam",
+                        label = stringResource(R.string.common_hour),
                         value = PhotoMeta.timeText(draftTime),
                         onClick = { showTimePicker = true }
                     )
@@ -1510,7 +1519,7 @@ private fun CameraTimeSheet(
                     .height(56.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Selesai")
+                Text(stringResource(R.string.common_done))
             }
         }
     }
@@ -1527,12 +1536,12 @@ private fun CameraTimeSheet(
                     }
                     showDatePicker = false
                 }) {
-                    Text("OK")
+                    Text(stringResource(R.string.common_ok))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Batal")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         ) {
@@ -1560,7 +1569,7 @@ private fun CameraTimeSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Jam",
+                        text = stringResource(R.string.common_hour),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -1571,7 +1580,7 @@ private fun CameraTimeSheet(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = { showTimePicker = false }) {
-                            Text("Batal")
+                            Text(stringResource(R.string.common_cancel))
                         }
                         TextButton(onClick = {
                             val calendar = Calendar.getInstance().apply {
@@ -1584,7 +1593,7 @@ private fun CameraTimeSheet(
                             draftTime = calendar.timeInMillis
                             showTimePicker = false
                         }) {
-                            Text("OK")
+                            Text(stringResource(R.string.common_ok))
                         }
                     }
                 }
@@ -1853,7 +1862,7 @@ private fun CameraPermissionScreen(onRequest: () -> Unit, onOpenGallery: () -> U
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Izin kamera diperlukan untuk mode Kamera.",
+            text = stringResource(R.string.camera_permission_needed),
             color = Color.White,
             style = MaterialTheme.typography.bodyLarge
         )
@@ -1861,9 +1870,9 @@ private fun CameraPermissionScreen(onRequest: () -> Unit, onOpenGallery: () -> U
             modifier = Modifier.padding(top = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(onClick = onRequest) { Text("Minta izin") }
+            Button(onClick = onRequest) { Text(stringResource(R.string.camera_request_permission)) }
             TextButton(onClick = onOpenGallery) {
-                Text(text = "Buka Galeri", color = Color.White)
+                Text(text = stringResource(R.string.camera_open_gallery), color = Color.White)
             }
         }
     }

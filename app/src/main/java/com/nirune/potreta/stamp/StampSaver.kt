@@ -55,14 +55,14 @@ object StampSaver {
         }
 
         val uri = resolver.insert(collection, values)
-            ?: throw IOException("MediaStore menolak membuat file baru")
+            ?: throw IOException("MediaStore refused to create a new file")
 
         try {
             resolver.openOutputStream(uri)?.use { output ->
                 if (!bitmap.compress(Bitmap.CompressFormat.JPEG, AppSettings.jpegQuality.value, output)) {
-                    throw IOException("Gagal meng-encode JPEG")
+                    throw IOException("Failed to encode JPEG")
                 }
-            } ?: throw IOException("Tidak bisa membuka output stream")
+            } ?: throw IOException("Cannot open output stream")
 
             writeExif(resolver, uri, takenAt, userComment, gps)
 

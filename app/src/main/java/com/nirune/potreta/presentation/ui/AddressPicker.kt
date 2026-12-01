@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -46,6 +47,7 @@ import com.nirune.potreta.stamp.LocationProvider
 import com.nirune.potreta.stamp.NearbyPlace
 import com.nirune.potreta.stamp.NearbyPlaces
 import com.nirune.potreta.stamp.NearbyResult
+import com.nirune.potreta.stamp.localized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,22 +90,24 @@ class AddressPickerModel(
             noLocation()
             return
         }
-        subtitle = accuracyMeters?.let { "Akurasi hingga $it m" } ?: ""
+        subtitle = accuracyMeters?.let {
+            appContext.localized().getString(R.string.address_accuracy, it)
+        } ?: ""
         loadPoint(point)
     }
 
     fun loadForGallery(photoGps: DoubleArray?) {
         if (photoGps != null && photoGps.size >= 2) {
-            subtitle = "Dari GPS foto"
+            subtitle = appContext.localized().getString(R.string.address_from_photo_gps)
             loadPoint(photoGps)
             return
         }
         if (!hasLocationPermission()) {
-            subtitle = "Izin lokasi belum diberikan."
+            subtitle = appContext.localized().getString(R.string.address_location_denied)
             point = null
             return
         }
-        subtitle = "Lokasi HP sekarang, bukan lokasi foto diambil"
+        subtitle = appContext.localized().getString(R.string.address_location_now)
         scope.launch {
             val location = withContext(Dispatchers.IO) {
                 runCatching { LocationProvider.currentLocation(appContext) }.getOrNull()
@@ -121,7 +125,7 @@ class AddressPickerModel(
     }
 
     private fun noLocation() {
-        subtitle = "Lokasi belum tersedia."
+        subtitle = appContext.localized().getString(R.string.address_location_unavailable)
         point = null
         gpsAddress = null
         placesStatus = PlacesStatus.IDLE
@@ -208,7 +212,7 @@ fun AddressPickerView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Pilih alamat",
+                text = stringResource(R.string.address_pick_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
@@ -216,14 +220,14 @@ fun AddressPickerView(
             IconButton(onClick = { model.refresh() }) {
                 Icon(
                     imageVector = Icons.Filled.Refresh,
-                    contentDescription = "Muat ulang",
+                    contentDescription = stringResource(R.string.address_reload),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Kembali",
+                    contentDescription = stringResource(R.string.common_back),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -242,7 +246,7 @@ fun AddressPickerView(
                 savedQuery = it
                 model.query = it
             },
-            placeholder = { Text("cari terdekat…") },
+            placeholder = { Text(stringResource(R.string.address_search_placeholder)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -253,7 +257,7 @@ fun AddressPickerView(
                 .heightIn(max = 400.dp)
         ) {
             if (model.favorites.isNotEmpty()) {
-                item { SectionHeader("Favorit") }
+                item { SectionHeader(stringResource(R.string.address_favorites)) }
                 items(model.favorites) { text ->
                     AddressPickerRow(
                         title = text,
@@ -266,7 +270,7 @@ fun AddressPickerView(
                 }
             }
             model.gpsAddress?.let { address ->
-                item { SectionHeader("Alamat dari GPS") }
+                item { SectionHeader(stringResource(R.string.address_from_gps)) }
                 item {
                     AddressPickerRow(
                         title = address,
@@ -280,7 +284,7 @@ fun AddressPickerView(
             }
             when (model.placesStatus) {
                 AddressPickerModel.PlacesStatus.LOADING -> {
-                    item { SectionHeader("Tempat terdekat") }
+                    item { SectionHeader(stringResource(R.string.address_nearby)) }
                     item {
                         CircularProgressIndicator(
                             modifier = Modifier
@@ -291,11 +295,10 @@ fun AddressPickerView(
                     }
                 }
                 AddressPickerModel.PlacesStatus.FAILED -> {
-                    item { SectionHeader("Tempat terdekat") }
+                    item { SectionHeader(stringResource(R.string.address_nearby)) }
                     item {
                         Text(
-                            text = "Tempat terdekat belum bisa dimuat. " +
-                                "Alamat dari GPS dan favorit tetap tersedia.",
+                            text = stringResource(R.string.address_nearby_failed),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
@@ -304,7 +307,7 @@ fun AddressPickerView(
                 }
                 AddressPickerModel.PlacesStatus.OK -> {
                     if (model.filteredPlaces.isNotEmpty()) {
-                        item { SectionHeader("Tempat terdekat") }
+                        item { SectionHeader(stringResource(R.string.address_nearby)) }
                         items(model.filteredPlaces) { place ->
                             AddressPickerRow(
                                 title = place.name,
@@ -357,7 +360,7 @@ fun NearbyPickerEntry(onClick: () -> Unit) {
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "Pilih dari lokasi sekitar",
+            text = stringResource(R.string.address_pick_nearby),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -401,13 +404,16 @@ fun ManualAddressFavorites(currentText: String, onPick: (String) -> Unit) {
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (saved) "Hapus dari favorit" else "Simpan alamat ini ke favorit",
+                text = stringResource(
+                    if (saved) R.string.address_remove_favorite
+                    else R.string.address_save_favorite
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = tint
             )
         }
         if (favorites.isNotEmpty()) {
-            SectionHeader("Favorit")
+            SectionHeader(stringResource(R.string.address_favorites))
             favorites.forEach { text ->
                 AddressPickerRow(
                     title = text,
@@ -470,7 +476,10 @@ private fun AddressPickerRow(
                 painter = painterResource(
                     id = if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark
                 ),
-                contentDescription = if (bookmarked) "Hapus favorit" else "Tambah favorit",
+                contentDescription = stringResource(
+                    if (bookmarked) R.string.address_remove_favorite_desc
+                    else R.string.address_add_favorite_desc
+                ),
                 modifier = Modifier.size(20.dp),
                 tint = if (bookmarked) {
                     MaterialTheme.colorScheme.primary

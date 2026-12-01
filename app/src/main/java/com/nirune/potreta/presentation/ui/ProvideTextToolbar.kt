@@ -22,8 +22,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import com.nirune.potreta.R
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
@@ -109,10 +111,10 @@ private fun TextToolbarPopup(menu: TextToolbarMenu, onDismiss: () -> Unit) {
         TextToolbarPositionProvider(menu.rect, marginPx, gapPx)
     }
     val actions = listOfNotNull(
-        menu.onCutRequested?.let { "Potong" to it },
-        menu.onCopyRequested?.let { "Salin" to it },
-        menu.onPasteRequested?.let { "Tempel" to it },
-        menu.onSelectAllRequested?.let { "Pilih semua" to it }
+        menu.onCutRequested?.let { stringResource(R.string.toolbar_cut) to it },
+        menu.onCopyRequested?.let { stringResource(R.string.toolbar_copy) to it },
+        menu.onPasteRequested?.let { stringResource(R.string.toolbar_paste) to it },
+        menu.onSelectAllRequested?.let { stringResource(R.string.toolbar_select_all) to it }
     )
     if (actions.isEmpty()) return
     Popup(

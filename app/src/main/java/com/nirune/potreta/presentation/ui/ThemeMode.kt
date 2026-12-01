@@ -1,12 +1,13 @@
 package com.nirune.potreta.presentation.ui
 
 import android.content.Context
+import com.nirune.potreta.R
 
-/** App wide light or dark choice. AUTO ("Sistem") follows the system setting. */
-enum class ThemeMode(val label: String) {
-    AUTO("Sistem"),
-    LIGHT("Terang"),
-    DARK("Gelap");
+/** App wide light or dark choice. AUTO follows the system setting. */
+enum class ThemeMode(val labelRes: Int) {
+    AUTO(R.string.theme_system),
+    LIGHT(R.string.theme_light),
+    DARK(R.string.theme_dark);
 
     companion object {
         private const val PREFS = "app_settings"

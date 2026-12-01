@@ -41,10 +41,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nirune.potreta.R
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.StampTemplate
+import com.nirune.potreta.stamp.localized
 import java.util.Calendar
 
 private const val TEMPLATES_PER_ROW = 3
@@ -75,7 +78,7 @@ fun TemplateSheet(
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Templat",
+                    text = stringResource(R.string.common_template),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -90,7 +93,7 @@ fun TemplateSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Tutup",
+                        contentDescription = stringResource(R.string.common_close),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -125,12 +128,12 @@ fun TemplateSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Watermark Potreta",
+                        text = stringResource(R.string.template_watermark_title),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Logo dan nama aplikasi di pojok kanan bawah",
+                        text = stringResource(R.string.template_watermark_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -171,7 +174,7 @@ private fun TemplateCard(
     ) {
         Image(
             bitmap = preview,
-            contentDescription = "Pratinjau ${template.label}",
+            contentDescription = stringResource(R.string.template_preview_desc, template.label),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(4f / 3f)
@@ -221,8 +224,8 @@ private fun renderTemplatePreview(
         width = PREVIEW_WIDTH,
         height = PREVIEW_HEIGHT,
         time = "09:30",
-        date = "Senin, 30 November 2026",
-        address = "Jl. Contoh No. 1, Kota",
+        date = context.localized().getString(R.string.template_preview_date),
+        address = context.localized().getString(R.string.template_preview_address),
         code = "ABCDEFGHJK1234",
         template = template,
         stampTimeMillis = sampleTime,

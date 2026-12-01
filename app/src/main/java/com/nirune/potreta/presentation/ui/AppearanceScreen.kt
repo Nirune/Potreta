@@ -35,11 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nirune.potreta.R
 
-/** "Tampilan" page: light, dark or system mode, then the colour theme list. */
+/** Appearance page: light, dark or system mode, then the colour theme list. */
 @Composable
 fun AppearanceScreen(
     themeMode: ThemeMode,
@@ -48,15 +50,15 @@ fun AppearanceScreen(
     onAppThemeChange: (AppTheme) -> Unit,
     onBack: () -> Unit
 ) {
-    SettingsScaffold(title = "Tampilan", onBack = onBack) {
-        SectionLabel("Mode")
+    SettingsScaffold(title = stringResource(R.string.appearance_title), onBack = onBack) {
+        SectionLabel(stringResource(R.string.appearance_mode))
         SegmentedChoice(
             options = ThemeMode.entries.toList(),
             selected = themeMode,
-            label = { it.label },
+            label = { stringResource(it.labelRes) },
             onSelect = onThemeModeChange
         )
-        SectionLabel("Tema", modifier = Modifier.padding(top = 8.dp))
+        SectionLabel(stringResource(R.string.appearance_theme), modifier = Modifier.padding(top = 8.dp))
         // Swatches follow the mode that is showing right now.
         val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -115,7 +117,7 @@ private fun ThemeRow(theme: AppTheme, dark: Boolean, selected: Boolean, onClick:
         if (selected) {
             Icon(
                 imageVector = Icons.Filled.Check,
-                contentDescription = "Dipilih",
+                contentDescription = stringResource(R.string.common_selected),
                 tint = accent
             )
         }

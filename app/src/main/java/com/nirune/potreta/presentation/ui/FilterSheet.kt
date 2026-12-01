@@ -43,15 +43,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nirune.potreta.R
 import com.nirune.potreta.stamp.PhotoFilter
 
 private const val THUMB_SIZE = 160
 
 /**
  * Filter picker. Choosing a filter keeps the sheet open so the preview behind it can be judged;
- * holding "Bandingkan" shows the photo without a filter.
+ * holding the compare gesture shows the photo without a filter.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,7 +89,7 @@ fun FilterSheet(
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Filter",
+                    text = stringResource(R.string.common_filter),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -105,7 +107,7 @@ fun FilterSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Tutup",
+                        contentDescription = stringResource(R.string.common_close),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -117,7 +119,7 @@ fun FilterSheet(
                 horizontalArrangement = Arrangement.End
             ) {
                 Text(
-                    text = "Tahan untuk bandingkan",
+                    text = stringResource(R.string.filter_hold_to_compare),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
@@ -174,7 +176,7 @@ private fun FilterItem(
         Box(contentAlignment = Alignment.Center) {
             Image(
                 bitmap = thumb,
-                contentDescription = filter.label,
+                contentDescription = stringResource(filter.labelRes),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(72.dp)
@@ -198,7 +200,7 @@ private fun FilterItem(
             }
         }
         Text(
-            text = filter.label,
+            text = stringResource(filter.labelRes),
             style = MaterialTheme.typography.bodySmall,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,

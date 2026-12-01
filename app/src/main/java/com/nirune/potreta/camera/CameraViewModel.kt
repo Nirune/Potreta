@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nirune.potreta.R
 import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.BitmapLoader
 import com.nirune.potreta.stamp.OverlayRenderer
@@ -58,7 +59,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val watermark: Boolean get() = AppSettings.watermark
     var filter by mutableStateOf(PhotoFilter.load(application))
         private set
-    /** True while the user holds "Bandingkan": the live preview drops the filter. */
+    /** True while the user holds the compare gesture: the live preview drops the filter. */
     var compareOriginal by mutableStateOf(false)
         private set
     val saveCoordinatesInExif: Boolean get() = AppSettings.saveGpsInExif
@@ -73,11 +74,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     var saving by mutableStateOf(false)
         private set
 
-    private val _toasts = MutableSharedFlow<String>(
+    private val _toasts = MutableSharedFlow<Int>(
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
-    val toasts: SharedFlow<String> = _toasts.asSharedFlow()
+    val toasts: SharedFlow<Int> = _toasts.asSharedFlow()
 
     val overlayAddress: String?
         get() {
@@ -150,7 +151,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onCaptureError(message: String?) {
-        _toasts.tryEmit(TOAST_CAPTURE_FAILED)
+        _toasts.tryEmit(R.string.camera_capture_failed)
     }
 
     fun captureAndSave(jpeg: ByteArray, takenAt: Long, stampTime: Long, targetAspect: Float) {
@@ -168,9 +169,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     runCatching { stampAndSave(jpeg, takenAt, stampTime, address, gps, targetAspect) }
                 }
                 result.onSuccess {
-                    _toasts.tryEmit(TOAST_SAVED)
+                    _toasts.tryEmit(R.string.camera_saved)
                 }.onFailure {
-                    _toasts.tryEmit(TOAST_SAVE_FAILED)
+                    _toasts.tryEmit(R.string.camera_save_failed)
                 }
                 activeSaves--
                 saving = activeSaves > 0
@@ -284,11 +285,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         return Bitmap.createBitmap(source, x, y, safeWidth, safeHeight)
     }
 
-    companion object {
-        const val TOAST_SAVED = "Tersimpan ke Pictures/Potreta"
-        const val TOAST_SAVE_FAILED = "Gagal menyimpan"
-        const val TOAST_CAPTURE_FAILED = "Gagal mengambil foto"
-    }
 }
 
 enum class CameraTimeMode { AUTO, MANUAL }

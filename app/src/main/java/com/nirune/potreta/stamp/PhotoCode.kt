@@ -34,7 +34,7 @@ object PhotoCode {
                 if (read <= 0) break
                 digest.update(buffer, 0, read)
             }
-        } ?: throw IOException("Tidak bisa membaca file foto")
+        } ?: throw IOException("Cannot read the photo file")
         return fromDigest(digest.digest())
     }
 

@@ -3,6 +3,7 @@ package com.nirune.potreta.stamp
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ColorMatrix
+import com.nirune.potreta.R
 import kotlin.math.max
 import kotlin.math.min
 
@@ -11,15 +12,15 @@ import kotlin.math.min
  * Every preset is one 4x5 colour matrix, shared by the camera preview, the gallery preview,
  * the filter thumbnails and the saved photo.
  */
-enum class PhotoFilter(val label: String) {
-    ORIGINAL("Asli"),
-    BRIGHT("Cerah"),
-    WARM("Hangat"),
-    COOL("Sejuk"),
-    VINTAGE("Vintage"),
-    FADED("Pudar"),
-    MONO("Hitam Putih"),
-    DRAMATIC("Dramatis");
+enum class PhotoFilter(val labelRes: Int) {
+    ORIGINAL(R.string.filter_original),
+    BRIGHT(R.string.filter_bright),
+    WARM(R.string.filter_warm),
+    COOL(R.string.filter_cool),
+    VINTAGE(R.string.filter_vintage),
+    FADED(R.string.filter_faded),
+    MONO(R.string.filter_mono),
+    DRAMATIC(R.string.filter_dramatic);
 
     /** Matrix for this preset, or null when the photo should stay untouched. */
     fun colorMatrix(): ColorMatrix? = when (this) {

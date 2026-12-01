@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nirune.potreta.R
 import com.nirune.potreta.stamp.AddressResolver
 import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.BitmapLoader
@@ -25,6 +26,7 @@ import com.nirune.potreta.stamp.PhotoMeta
 import com.nirune.potreta.stamp.PhotoUris
 import com.nirune.potreta.stamp.StampSaver
 import com.nirune.potreta.stamp.StampTemplate
+import com.nirune.potreta.stamp.localized
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -92,7 +94,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     val watermark: Boolean get() = AppSettings.watermark
     var filter by mutableStateOf(PhotoFilter.load(application))
         private set
-    /** True while the user holds "Bandingkan": preview shows the photo without a filter. */
+    /** True while the user holds the compare gesture: preview shows the photo without a filter. */
     var compareOriginal by mutableStateOf(false)
         private set
 
@@ -154,10 +156,14 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         get() {
             if (!showAddress) return null
             return when (addressState) {
-                AddressUiState.NO_GPS -> "Foto ini tidak punya data GPS. Isi alamat manual."
+                AddressUiState.NO_GPS ->
+                    getApplication<Application>().localized().getString(R.string.gallery_no_gps)
                 AddressUiState.GEOCODE_FAILED ->
-                    "Alamat dari GPS foto belum bisa diambil. Isi alamat manual."
-                AddressUiState.LOADING -> "Mengambil alamat dari GPS foto..."
+                    getApplication<Application>().localized()
+                        .getString(R.string.gallery_geocode_failed)
+                AddressUiState.LOADING ->
+                    getApplication<Application>().localized()
+                        .getString(R.string.gallery_geocode_loading)
                 else -> null
             }
         }
@@ -345,7 +351,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         if (granted) {
             startLiveLocationFetch()
         } else {
-            liveStatus = "Menunggu izin lokasi..."
+            liveStatus = getApplication<Application>().localized()
+                .getString(R.string.gallery_live_waiting_permission)
         }
     }
 
@@ -354,18 +361,21 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         if (granted) {
             startLiveLocationFetch()
         } else {
-            liveStatus = "Izin lokasi ditolak. Pakai GPS foto atau isi alamat manual."
+            liveStatus = getApplication<Application>().localized()
+                .getString(R.string.gallery_live_denied)
         }
     }
 
     private fun startLiveLocationFetch() {
         liveJob?.cancel()
         liveJob = viewModelScope.launch {
-            liveStatus = "Mengambil lokasi perangkat..."
+            liveStatus = getApplication<Application>().localized()
+                .getString(R.string.gallery_live_fetching)
             val address = fetchLiveAddress()
             liveAddress = address
             liveStatus = if (address.isNullOrBlank()) {
-                "Lokasi saat ini tidak bisa diambil. Isi alamat manual."
+                getApplication<Application>().localized()
+                    .getString(R.string.gallery_live_failed)
             } else {
                 null
             }
@@ -476,10 +486,14 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                         val info = preparePhoto(context, uri)
                         val address = resolveAddressForSave(context, uri, info)
                         val stampTime = stampTimeFor(info, batchNow, uri)
+                        val localizedContext = context.localized()
                         val sourceLabel = when (timeSourceFor(uri)) {
-                            StampTimeSource.PHOTO -> "foto"
-                            StampTimeSource.NOW -> "sekarang"
-                            StampTimeSource.MANUAL -> "manual"
+                            StampTimeSource.PHOTO ->
+                                localizedContext.getString(R.string.gallery_source_photo)
+                            StampTimeSource.NOW ->
+                                localizedContext.getString(R.string.gallery_source_now)
+                            StampTimeSource.MANUAL ->
+                                localizedContext.getString(R.string.gallery_source_manual)
                         }
                         val bitmap = BitmapLoader.decodeFull(context, uri)
                         try {
@@ -503,8 +517,10 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                                 bitmap = bitmap,
                                 takenAt = info.takenAt,
                                 code = info.code,
-                                userComment =
-                                    "Stamped manually by Potreta; stamp time source: $sourceLabel"
+                                userComment = localizedContext.getString(
+                                    R.string.gallery_exif_comment,
+                                    sourceLabel
+                                )
                             )
                         } finally {
                             bitmap.recycle()
@@ -525,8 +541,16 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                 null
             } else {
                 buildString {
-                    append("$saved foto disimpan ke Pictures/Potreta")
-                    if (failed > 0) append(", $failed gagal")
+                    append(
+                        getApplication<Application>().localized()
+                            .getString(R.string.gallery_status_saved, saved)
+                    )
+                    if (failed > 0) {
+                        append(
+                            getApplication<Application>().localized()
+                                .getString(R.string.gallery_status_failed, failed)
+                        )
+                    }
                 }
             }
         }
@@ -586,7 +610,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
             refreshAddressState()
         }.onFailure {
             status = it.message?.takeIf { message -> message.isNotBlank() }
-                ?: "Gagal membaca foto"
+                ?: getApplication<Application>().localized()
+                    .getString(R.string.gallery_read_failed)
         }
     }
 

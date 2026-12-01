@@ -55,15 +55,27 @@ fun SettingsHost(
         PAGE_CAMERA -> CameraSettingsScreen(onBack = { page = PAGE_ROOT })
         PAGE_STORAGE -> StorageSettingsScreen(onBack = { page = PAGE_ROOT })
         PAGE_LANGUAGE -> LanguageSettingsScreen(onBack = { page = PAGE_ROOT })
-        else -> SettingsScaffold(title = "Pengaturan", onBack = onClose) {
+        else -> SettingsScaffold(title = stringResource(R.string.settings_title), onBack = onClose) {
             Column(
                 modifier = Modifier.padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                NavRow("Tampilan", "Mode terang atau gelap dan tema warna") { page = PAGE_APPEARANCE }
-                NavRow("Stempel", "Format jam, format tanggal, watermark") { page = PAGE_STAMP }
-                NavRow("Kamera", "Koordinat GPS di EXIF foto") { page = PAGE_CAMERA }
-                NavRow("Penyimpanan", "Kualitas JPEG") { page = PAGE_STORAGE }
+                NavRow(
+                    stringResource(R.string.settings_nav_appearance),
+                    stringResource(R.string.settings_nav_appearance_sub)
+                ) { page = PAGE_APPEARANCE }
+                NavRow(
+                    stringResource(R.string.settings_nav_stamp),
+                    stringResource(R.string.settings_nav_stamp_sub)
+                ) { page = PAGE_STAMP }
+                NavRow(
+                    stringResource(R.string.settings_nav_camera),
+                    stringResource(R.string.settings_nav_camera_sub)
+                ) { page = PAGE_CAMERA }
+                NavRow(
+                    stringResource(R.string.settings_nav_storage),
+                    stringResource(R.string.settings_nav_storage_sub)
+                ) { page = PAGE_STORAGE }
                 NavRow(
                     stringResource(R.string.settings_language_title),
                     stringResource(R.string.settings_language_subtitle)
@@ -77,28 +89,30 @@ fun SettingsHost(
 private fun StampSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val now = remember { System.currentTimeMillis() }
-    SettingsScaffold(title = "Stempel", onBack = onBack) {
-        SectionLabel("Format jam")
+    SettingsScaffold(title = stringResource(R.string.settings_stamp_title), onBack = onBack) {
+        SectionLabel(stringResource(R.string.settings_time_format))
         SegmentedChoice(
             options = listOf(true, false),
             selected = AppSettings.use24Hour,
-            label = { if (it) "24 jam" else "12 jam" },
+            label = {
+                if (it) stringResource(R.string.settings_24h) else stringResource(R.string.settings_12h)
+            },
             onSelect = { AppSettings.setUse24Hour(context, it) }
         )
         Text(
-            text = "Contoh: ${StampFormat.time(now)}",
+            text = stringResource(R.string.settings_time_example, StampFormat.time(now)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, start = 4.dp)
         )
 
-        SectionLabel("Format tanggal")
+        SectionLabel(stringResource(R.string.settings_date_format))
         ChoiceList {
             DateStyle.entries.forEach { style ->
                 ChoiceRow(
-                    title = style.label,
+                    title = stringResource(style.labelRes),
                     subtitle = when (style) {
-                        DateStyle.TEMPLATE -> "Tiap template memakai penulisannya sendiri"
+                        DateStyle.TEMPLATE -> stringResource(R.string.settings_date_template_hint)
                         else -> java.text.SimpleDateFormat(
                             style.pattern!!,
                             AppSettings.locale()
@@ -110,16 +124,16 @@ private fun StampSettingsScreen(onBack: () -> Unit) {
             }
         }
         Text(
-            text = "Template VHS tetap memakai gaya kamera lawasnya.",
+            text = stringResource(R.string.settings_vhs_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, start = 4.dp)
         )
 
-        SectionLabel("Watermark")
+        SectionLabel(stringResource(R.string.settings_watermark_section))
         SwitchRow(
-            title = "Watermark Potreta",
-            subtitle = "Logo dan nama aplikasi di pojok kanan bawah",
+            title = stringResource(R.string.template_watermark_title),
+            subtitle = stringResource(R.string.template_watermark_sub),
             checked = AppSettings.watermark,
             onCheckedChange = { AppSettings.setWatermark(context, it) }
         )
@@ -129,11 +143,11 @@ private fun StampSettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun CameraSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    SettingsScaffold(title = "Kamera", onBack = onBack) {
-        SectionLabel("Lokasi")
+    SettingsScaffold(title = stringResource(R.string.settings_camera_title), onBack = onBack) {
+        SectionLabel(stringResource(R.string.settings_location))
         SwitchRow(
-            title = "Simpan koordinat di EXIF",
-            subtitle = "Menyimpan lintang dan bujur ke data foto, hanya bila lokasi terbaru dan asli",
+            title = stringResource(R.string.settings_save_exif),
+            subtitle = stringResource(R.string.settings_save_exif_sub),
             checked = AppSettings.saveGpsInExif,
             onCheckedChange = { AppSettings.setSaveGpsInExif(context, it) }
         )
@@ -143,20 +157,20 @@ private fun CameraSettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun StorageSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    SettingsScaffold(title = "Penyimpanan", onBack = onBack) {
-        SectionLabel("Kualitas JPEG")
+    SettingsScaffold(title = stringResource(R.string.settings_storage_title), onBack = onBack) {
+        SectionLabel(stringResource(R.string.settings_jpeg_quality))
         ChoiceList {
             JpegQuality.entries.forEach { quality ->
                 ChoiceRow(
-                    title = quality.label,
-                    subtitle = quality.hint,
+                    title = stringResource(quality.labelRes),
+                    subtitle = stringResource(quality.hintRes),
                     selected = quality == AppSettings.jpegQuality,
                     onClick = { AppSettings.setJpegQuality(context, quality) }
                 )
             }
         }
         Text(
-            text = "Berlaku untuk foto yang disimpan sesudah ini, dari kamera maupun galeri.",
+            text = stringResource(R.string.settings_jpeg_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, start = 4.dp)

@@ -107,6 +107,8 @@ fun StampScreen(
     onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val savedMessage = stringResource(R.string.gallery_saved)
+    val openLabel = stringResource(R.string.gallery_open)
     val snackbarHost = remember { SnackbarHostState() }
     var showAddressSheet by rememberSaveable { mutableStateOf(false) }
     var showTimeSheet by rememberSaveable { mutableStateOf(false) }
@@ -117,7 +119,7 @@ fun StampScreen(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris -> viewModel.onPicked(uris) }
 
-    // Same contract as "Ganti" (multi-select SAF), but appends to the selection.
+    // Same contract as the change button (multi-select SAF), but appends to the selection.
     val addPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris -> viewModel.addPhotos(uris) }
@@ -177,8 +179,8 @@ fun StampScreen(
         // Auto-dismiss after ~2.5 s; a new save cancels this one and replaces it.
         val result = withTimeoutOrNull(2_500L) {
             snackbarHost.showSnackbar(
-                message = "Tersimpan di Pictures/Potreta",
-                actionLabel = "Buka"
+                message = savedMessage,
+                actionLabel = openLabel
             )
         }
         if (result == SnackbarResult.ActionPerformed) {
@@ -202,7 +204,7 @@ fun StampScreen(
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
-                            contentDescription = "Pengaturan",
+                            contentDescription = stringResource(R.string.gallery_settings),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -316,7 +318,7 @@ private fun PreviewArea(
             if (preview != null) {
                 Image(
                     bitmap = preview,
-                    contentDescription = "Preview hasil stempel",
+                    contentDescription = stringResource(R.string.gallery_preview_desc),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit
                 )
@@ -324,7 +326,7 @@ private fun PreviewArea(
                     onClick = onPick,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
                 ) {
-                    Text(text = "Ganti", color = MaterialTheme.colorScheme.primary)
+                    Text(text = stringResource(R.string.gallery_change), color = MaterialTheme.colorScheme.primary)
                 }
             } else if (viewModel.selectedCount > 0) {
                 CircularProgressIndicator(modifier = Modifier.size(36.dp))
@@ -342,7 +344,7 @@ private fun PreviewArea(
                         )
                     )
                     Text(
-                        text = "Ketuk untuk pilih foto",
+                        text = stringResource(R.string.gallery_tap_to_pick),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -411,7 +413,7 @@ private fun ThumbnailStrip(viewModel: StampViewModel, onAdd: () -> Unit) {
                 if (thumb != null) {
                     Image(
                         bitmap = thumb,
-                        contentDescription = "Foto ${index + 1}",
+                        contentDescription = stringResource(R.string.gallery_photo_desc, index + 1),
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
@@ -431,7 +433,7 @@ private fun ThumbnailStrip(viewModel: StampViewModel, onAdd: () -> Unit) {
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Close,
-                            contentDescription = "Buang foto",
+                            contentDescription = stringResource(R.string.gallery_remove_photo),
                             modifier = Modifier.size(12.dp),
                             tint = Color.White
                         )
@@ -455,7 +457,7 @@ private fun ThumbnailStrip(viewModel: StampViewModel, onAdd: () -> Unit) {
             ) {
                 Icon(
                     imageVector = Icons.Filled.Add,
-                    contentDescription = "Tambah foto",
+                    contentDescription = stringResource(R.string.gallery_add_photo),
                     modifier = Modifier.size(24.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -464,12 +466,15 @@ private fun ThumbnailStrip(viewModel: StampViewModel, onAdd: () -> Unit) {
     }
 }
 
+@Composable
 private fun addressCardValue(viewModel: StampViewModel): String =
     when {
-        !viewModel.showAddress -> "Mati"
-        viewModel.addressSourceMode == StampAddressSource.MANUAL -> "Manual"
-        viewModel.addressSourceMode == StampAddressSource.LIVE -> "Lokasi sekarang"
-        else -> "Dari foto"
+        !viewModel.showAddress -> stringResource(R.string.gallery_address_off)
+        viewModel.addressSourceMode == StampAddressSource.MANUAL ->
+            stringResource(R.string.common_manual)
+        viewModel.addressSourceMode == StampAddressSource.LIVE ->
+            stringResource(R.string.gallery_address_now)
+        else -> stringResource(R.string.gallery_from_photo)
     }
 
 @Composable
@@ -543,7 +548,7 @@ private fun ControlPanel(
         ) {
             SettingsCard(
                 modifier = Modifier.weight(1f),
-                label = "Alamat",
+                label = stringResource(R.string.common_address),
                 value = addressCardValue(viewModel),
                 onClick = onEditAddress,
                 drawableRes = R.drawable.ic_location,
@@ -551,10 +556,10 @@ private fun ControlPanel(
             )
             SettingsCard(
                 modifier = Modifier.weight(1f),
-                label = "Waktu",
+                label = stringResource(R.string.common_time),
                 value = when (viewModel.activeTimeSource) {
-                    StampTimeSource.PHOTO -> "Dari foto"
-                    StampTimeSource.NOW -> "Sekarang"
+                    StampTimeSource.PHOTO -> stringResource(R.string.gallery_from_photo)
+                    StampTimeSource.NOW -> stringResource(R.string.gallery_now)
                     StampTimeSource.MANUAL -> PhotoMeta.shortDateTimeText(
                         viewModel.effectiveManualTime
                     )
@@ -570,7 +575,7 @@ private fun ControlPanel(
         ) {
             SettingsCard(
                 modifier = Modifier.weight(1f),
-                label = "Templat",
+                label = stringResource(R.string.common_template),
                 value = viewModel.template.label,
                 onClick = onEditTemplate,
                 drawableRes = R.drawable.ic_template,
@@ -578,8 +583,8 @@ private fun ControlPanel(
             )
             SettingsCard(
                 modifier = Modifier.weight(1f),
-                label = "Filter",
-                value = viewModel.filter.label,
+                label = stringResource(R.string.common_filter),
+                value = stringResource(viewModel.filter.labelRes),
                 onClick = onEditFilter,
                 drawableRes = R.drawable.ic_filter,
                 enabled = !viewModel.isSaving
@@ -591,9 +596,9 @@ private fun ControlPanel(
         val timeNotFromPhoto = viewModel.activeTimeSource != StampTimeSource.PHOTO
         val helperText = when {
             addressNotFromPhoto && timeNotFromPhoto ->
-                "Waktu dan alamat stempel bukan dari foto"
-            addressNotFromPhoto -> "Alamat stempel bukan lokasi foto diambil"
-            timeNotFromPhoto -> "Waktu stempel bukan waktu foto diambil"
+                stringResource(R.string.gallery_helper_both)
+            addressNotFromPhoto -> stringResource(R.string.gallery_helper_address)
+            timeNotFromPhoto -> stringResource(R.string.gallery_helper_time)
             else -> null
         }
         helperText?.let { message ->
@@ -630,7 +635,11 @@ private fun ControlPanel(
         ) {
             Text(
                 text = when {
-                    progress != null -> "Menyimpan ${progress.done}/${progress.total}"
+                    progress != null -> stringResource(
+                        R.string.common_saving_progress,
+                        progress.done,
+                        progress.total
+                    )
                     viewModel.isSaving -> stringResource(R.string.saving)
                     else -> stringResource(R.string.save)
                 }
@@ -689,7 +698,7 @@ private fun AddressSheet(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Alamat",
+                    text = stringResource(R.string.common_address),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -704,7 +713,7 @@ private fun AddressSheet(
                         enabled = true
                     )
                     Text(
-                        text = "Tampilkan alamat",
+                        text = stringResource(R.string.show_address),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -712,22 +721,22 @@ private fun AddressSheet(
                 Divider()
 
                 AddressOptionRow(
-                    label = "Dari GPS foto",
-                    helper = "Koordinat dari data foto",
+                    label = stringResource(R.string.address_from_photo_gps),
+                    helper = stringResource(R.string.gallery_address_gps_helper),
                     selected = selectedSource == StampAddressSource.PHOTO,
                     enabled = showAddress,
                     onClick = { addressSource = StampAddressSource.PHOTO.name }
                 )
                 AddressOptionRow(
-                    label = "Lokasi saat ini",
-                    helper = "Lokasi HP sekarang, bukan lokasi foto diambil",
+                    label = stringResource(R.string.gallery_address_live_label),
+                    helper = stringResource(R.string.gallery_address_live_helper),
                     selected = selectedSource == StampAddressSource.LIVE,
                     enabled = showAddress,
                     onClick = { addressSource = StampAddressSource.LIVE.name }
                 )
                 AddressOptionRow(
-                    label = "Manual",
-                    helper = "Isi alamat sendiri",
+                    label = stringResource(R.string.common_manual),
+                    helper = stringResource(R.string.gallery_address_manual_helper),
                     selected = selectedSource == StampAddressSource.MANUAL,
                     enabled = showAddress,
                     onClick = { addressSource = StampAddressSource.MANUAL.name }
@@ -736,7 +745,7 @@ private fun AddressSheet(
                     OutlinedTextField(
                         value = manualDraft,
                         onValueChange = { manualDraft = it },
-                        label = { Text("Alamat") },
+                        label = { Text(stringResource(R.string.common_address)) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 1,
                         maxLines = 3
@@ -758,7 +767,7 @@ private fun AddressSheet(
                             enabled = showAddress
                         )
                         Text(
-                            text = "Terapkan ke semua foto",
+                            text = stringResource(R.string.common_apply_to_all),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -775,7 +784,7 @@ private fun AddressSheet(
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Text("Selesai")
+                    Text(stringResource(R.string.common_done))
                 }
             }
             }
@@ -852,23 +861,23 @@ private fun TimeSheet(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = "Sumber waktu stempel",
+                text = stringResource(R.string.gallery_time_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             TimeOptionRow(
-                label = "Waktu foto",
+                label = stringResource(R.string.gallery_time_photo),
                 selected = selectedSource == StampTimeSource.PHOTO,
                 onClick = { draftSource = StampTimeSource.PHOTO.name }
             )
             TimeOptionRow(
-                label = "Sekarang",
+                label = stringResource(R.string.gallery_now),
                 selected = selectedSource == StampTimeSource.NOW,
                 onClick = { draftSource = StampTimeSource.NOW.name }
             )
             TimeOptionRow(
-                label = "Manual",
+                label = stringResource(R.string.common_manual),
                 selected = selectedSource == StampTimeSource.MANUAL,
                 onClick = { draftSource = StampTimeSource.MANUAL.name }
             )
@@ -880,12 +889,12 @@ private fun TimeSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     TimeValueRow(
-                        label = "Tanggal",
+                        label = stringResource(R.string.common_date),
                         value = PhotoMeta.dateText(draftTime),
                         onClick = { showDatePicker = true }
                     )
                     TimeValueRow(
-                        label = "Jam",
+                        label = stringResource(R.string.common_hour),
                         value = PhotoMeta.timeText(draftTime),
                         onClick = { showTimePicker = true }
                     )
@@ -903,7 +912,7 @@ private fun TimeSheet(
                         onCheckedChange = { applyAll = it }
                     )
                     Text(
-                        text = "Terapkan ke semua foto",
+                        text = stringResource(R.string.common_apply_to_all),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -917,7 +926,7 @@ private fun TimeSheet(
                     .height(56.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Selesai")
+                Text(stringResource(R.string.common_done))
             }
         }
     }
@@ -934,12 +943,12 @@ private fun TimeSheet(
                     }
                     showDatePicker = false
                 }) {
-                    Text("OK")
+                    Text(stringResource(R.string.common_ok))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Batal")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         ) {
@@ -967,7 +976,7 @@ private fun TimeSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Jam stempel",
+                        text = stringResource(R.string.gallery_stamp_time_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -978,7 +987,7 @@ private fun TimeSheet(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = { showTimePicker = false }) {
-                            Text("Batal")
+                            Text(stringResource(R.string.common_cancel))
                         }
                         TextButton(onClick = {
                             val calendar = Calendar.getInstance().apply {
@@ -991,7 +1000,7 @@ private fun TimeSheet(
                             draftTime = calendar.timeInMillis
                             showTimePicker = false
                         }) {
-                            Text("OK")
+                            Text(stringResource(R.string.common_ok))
                         }
                     }
                 }
@@ -1073,14 +1082,14 @@ fun StampelBottomBar(selected: String, onSelectGallery: () -> Unit = {}, onSelec
             selected = selected == "gallery",
             onClick = onSelectGallery,
             icon = { Image(imageVector = galleryIcon(), contentDescription = null) },
-            label = { Text("Galeri") },
+            label = { Text(stringResource(R.string.gallery_tab)) },
             colors = navigationColors()
         )
         NavigationBarItem(
             selected = selected == "camera",
             onClick = onSelectCamera,
             icon = { CameraIcon(active = selected == "camera") },
-            label = { Text("Kamera") },
+            label = { Text(stringResource(R.string.open_camera)) },
             colors = navigationColors()
         )
     }

@@ -4,20 +4,21 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.nirune.potreta.R
 
 /** How the date part of the stamp is written. TEMPLATE keeps each template's own wording. */
-enum class DateStyle(val label: String, val pattern: String?) {
-    TEMPLATE("Sesuai template", null),
-    SHORT("Singkat", "d MMM yyyy"),
-    LONG("Lengkap", "d MMMM yyyy"),
-    NUMERIC("Angka", "dd/MM/yyyy")
+enum class DateStyle(val labelRes: Int, val pattern: String?) {
+    TEMPLATE(R.string.settings_date_template, null),
+    SHORT(R.string.settings_date_short, "d MMM yyyy"),
+    LONG(R.string.settings_date_long, "d MMMM yyyy"),
+    NUMERIC(R.string.settings_date_numeric, "dd/MM/yyyy")
 }
 
 /** JPEG quality of saved photos. */
-enum class JpegQuality(val label: String, val hint: String, val value: Int) {
-    HIGH("Tinggi", "Kualitas terbaik, ukuran file paling besar", 95),
-    MEDIUM("Sedang", "Seimbang antara kualitas dan ukuran", 85),
-    SAVER("Hemat", "File lebih kecil, cocok untuk dikirim lewat chat", 70)
+enum class JpegQuality(val labelRes: Int, val hintRes: Int, val value: Int) {
+    HIGH(R.string.settings_quality_high, R.string.settings_quality_high_hint, 95),
+    MEDIUM(R.string.settings_quality_medium, R.string.settings_quality_medium_hint, 85),
+    SAVER(R.string.settings_quality_saver, R.string.settings_quality_saver_hint, 70)
 }
 
 /**

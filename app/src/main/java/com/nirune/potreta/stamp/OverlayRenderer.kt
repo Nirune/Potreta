@@ -180,6 +180,18 @@ object OverlayRenderer {
             )
             return
         }
+        if (template == StampTemplate.VHS) {
+            drawVhs(
+                canvas = canvas,
+                width = width,
+                height = height,
+                time = time,
+                address = address,
+                code = code,
+                stampTimeMillis = stampTimeMillis
+            )
+            return
+        }
         if (template == StampTemplate.MINIMAL_CORNER) {
             drawMinimalCorner(
                 canvas = canvas,
@@ -1451,6 +1463,98 @@ object OverlayRenderer {
         canvas.drawLine(0f, h * 0.55f, 0f, -h * 0.65f, vein)
         canvas.drawLine(0f, h * 0.7f, 0f, h, stem)
         canvas.restore()
+    }
+
+    private val vhsTimeFormat = SimpleDateFormat("a h:mm", Locale.US)
+    private val vhsDateFormat = SimpleDateFormat("MMM. d yyyy", Locale("id", "ID"))
+
+    // VHS sizes, in units of u. Monospace caps with a red and cyan tape ghost.
+    private const val VHS_LEFT = 40f
+    private const val VHS_TIME_TEXT = 76f
+    private const val VHS_DATE_TEXT = 44f
+    private const val VHS_ADDR_TEXT = 27f
+    private const val VHS_CODE_TEXT = 25f
+    private const val VHS_REC_TEXT = 34f
+    private const val VHS_GHOST = 1.6f
+
+    /** VHS: camcorder on-screen display with a REC tag and chromatic ghosted monospace text. */
+    private fun drawVhs(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        time: String,
+        address: String?,
+        code: String,
+        stampTimeMillis: Long
+    ) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 300f).coerceAtLeast(0.3f)
+        val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
+        val left = VHS_LEFT * u
+        val ghost = VHS_GHOST * u
+
+        fun paint(size: Float): TextPaint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size * u
+                color = Color.WHITE
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                letterSpacing = 0.04f
+            }
+
+        // Three passes: cyan ghost to the left, red ghost to the right, white on top.
+        fun ghosted(text: String, x: Float, baseline: Float, base: TextPaint) {
+            val cyan = TextPaint(base).apply { color = Color.argb(150, 0, 230, 255) }
+            val red = TextPaint(base).apply { color = Color.argb(150, 255, 40, 60) }
+            val white = TextPaint(base).apply {
+                color = Color.WHITE
+                setShadowLayer(3f * u, 0f, 1f * u, Color.argb(140, 0, 0, 0))
+            }
+            canvas.drawText(text, x - ghost, baseline, cyan)
+            canvas.drawText(text, x + ghost, baseline, red)
+            canvas.drawText(text, x, baseline, white)
+        }
+
+        val timePaint = paint(VHS_TIME_TEXT)
+        val datePaint = paint(VHS_DATE_TEXT)
+        val addrPaint = paint(VHS_ADDR_TEXT)
+        val codePaint = paint(VHS_CODE_TEXT)
+        val recPaint = paint(VHS_REC_TEXT)
+
+        val timeLine = if (stampTimeMillis > 0L) vhsTimeFormat.format(Date(stampTimeMillis)) else time
+        val dateLine = if (stampTimeMillis > 0L) vhsDateFormat.format(Date(stampTimeMillis)).uppercase(Locale("id", "ID")) else ""
+        val maxText = (width - left * 2f).coerceAtLeast(120f * u)
+        val addrLines = if (!address.isNullOrBlank()) {
+            wrapText(address.replace('\n', ' ').trim().uppercase(Locale("id", "ID")), addrPaint, maxText, 2)
+        } else {
+            emptyList()
+        }
+        val idLine = "ID: $code"
+
+        fun lineH(p: TextPaint): Float = p.fontMetrics.descent - p.fontMetrics.ascent
+        val gap = 6f * u
+
+        // Stack from the bottom edge: ID, address, date, time.
+        var y = height - bottomMargin
+        y -= lineH(codePaint)
+        ghosted(idLine, left, y - codePaint.fontMetrics.ascent, codePaint)
+        for (i in addrLines.indices.reversed()) {
+            y -= lineH(addrPaint) + gap
+            ghosted(addrLines[i], left, y - addrPaint.fontMetrics.ascent, addrPaint)
+        }
+        if (dateLine.isNotEmpty()) {
+            y -= lineH(datePaint) + gap
+            ghosted(dateLine, left, y - datePaint.fontMetrics.ascent, datePaint)
+        }
+        y -= lineH(timePaint) + gap
+        ghosted(timeLine, left, y - timePaint.fontMetrics.ascent, timePaint)
+
+        // REC tag in the top left corner.
+        val recTop = 52f * u
+        val recCenter = recTop + lineH(recPaint) / 2f
+        canvas.drawCircle(
+            left + 12f * u, recCenter, 12f * u,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(240, 255, 40, 50) }
+        )
+        ghosted("REC", left + 34f * u, recTop - recPaint.fontMetrics.ascent, recPaint)
     }
 
     private val minimalDateFormat = SimpleDateFormat("EEEE, d MMM yyyy", Locale("id", "ID"))

@@ -1,13 +1,18 @@
 <resources>
     <string name="app_name">Potreta</string>
-    <string name="pick_photo">Pilih Foto</string>
-    <string name="open_camera">Kamera</string>
-    <string name="show_address">Tampilkan alamat</string>
-    <string name="use_current_location">Pakai lokasi saat ini</string>
-    <string name="manual_address_hint">Alamat manual (opsional)</string>
-    <string name="manual_address_helper">Kosongkan untuk pakai alamat otomatis dari GPS foto</string>
-    <string name="save">Simpan</string>
-    <string name="saving">Menyimpan&#823;</string>
-    <string name="preview_empty">Belum ada foto dipilih</string>
-    <string name="no_auto_address">Alamat otomatis tidak tersedia. Isi alamat manual.</string>
+    <string name="pick_photo">Pick Photo</string>
+    <string name="open_camera">Camera</string>
+    <string name="show_address">Show address</string>
+    <string name="use_current_location">Use current location</string>
+    <string name="manual_address_hint">Manual address (optional)</string>
+    <string name="manual_address_helper">Leave empty to use the automatic address from the photo GPS</string>
+    <string name="save">Save</string>
+    <string name="saving">Saving…</string>
+    <string name="preview_empty">No photo selected</string>
+    <string name="no_auto_address">Automatic address is not available. Enter a manual address.</string>
+
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_subtitle">App and stamp language</string>
+    <string name="language_system">System</string>
+    <string name="language_note">The stamp text, dates and the app follow this language. The app restarts its screen when you change it.</string>
 </resources>

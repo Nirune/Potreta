@@ -2,6 +2,9 @@ package com.nirune.potreta.presentation.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.nirune.potreta.R
+import com.nirune.potreta.stamp.AppLanguage
 import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.DateStyle
 import com.nirune.potreta.stamp.JpegQuality
@@ -25,6 +31,7 @@ private const val PAGE_APPEARANCE = "appearance"
 private const val PAGE_STAMP = "stamp"
 private const val PAGE_CAMERA = "camera"
 private const val PAGE_STORAGE = "storage"
+private const val PAGE_LANGUAGE = "language"
 
 /** Settings entry: a list of categories, each opening its own page. */
 @Composable
@@ -47,6 +54,7 @@ fun SettingsHost(
         PAGE_STAMP -> StampSettingsScreen(onBack = { page = PAGE_ROOT })
         PAGE_CAMERA -> CameraSettingsScreen(onBack = { page = PAGE_ROOT })
         PAGE_STORAGE -> StorageSettingsScreen(onBack = { page = PAGE_ROOT })
+        PAGE_LANGUAGE -> LanguageSettingsScreen(onBack = { page = PAGE_ROOT })
         else -> SettingsScaffold(title = "Pengaturan", onBack = onClose) {
             Column(
                 modifier = Modifier.padding(top = 12.dp),
@@ -56,6 +64,10 @@ fun SettingsHost(
                 NavRow("Stempel", "Format jam, format tanggal, watermark") { page = PAGE_STAMP }
                 NavRow("Kamera", "Koordinat GPS di EXIF foto") { page = PAGE_CAMERA }
                 NavRow("Penyimpanan", "Kualitas JPEG") { page = PAGE_STORAGE }
+                NavRow(
+                    stringResource(R.string.settings_language_title),
+                    stringResource(R.string.settings_language_subtitle)
+                ) { page = PAGE_LANGUAGE }
             }
         }
     }
@@ -89,7 +101,7 @@ private fun StampSettingsScreen(onBack: () -> Unit) {
                         DateStyle.TEMPLATE -> "Tiap template memakai penulisannya sendiri"
                         else -> java.text.SimpleDateFormat(
                             style.pattern!!,
-                            java.util.Locale("id", "ID")
+                            AppSettings.locale()
                         ).format(java.util.Date(now))
                     },
                     selected = style == AppSettings.dateStyle,
@@ -150,4 +162,40 @@ private fun StorageSettingsScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(top = 8.dp, start = 4.dp)
         )
     }
+}
+
+@Composable
+private fun LanguageSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    SettingsScaffold(title = stringResource(R.string.settings_language_title), onBack = onBack) {
+        SectionLabel(stringResource(R.string.settings_language_title))
+        ChoiceList {
+            AppLanguage.entries.forEach { language ->
+                ChoiceRow(
+                    title = language.nativeName ?: stringResource(R.string.language_system),
+                    subtitle = null,
+                    selected = language == AppSettings.language,
+                    onClick = {
+                        if (language != AppSettings.language) {
+                            AppSettings.setLanguage(context, language)
+                            // Resources are wrapped when the Activity is created, so rebuild it.
+                            context.findActivity()?.recreate()
+                        }
+                    }
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.language_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+        )
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

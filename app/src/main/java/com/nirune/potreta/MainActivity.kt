@@ -1,5 +1,6 @@
 package com.nirune.potreta
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,11 +22,16 @@ import com.nirune.potreta.presentation.ui.ThemeMode
 import com.nirune.potreta.presentation.ui.StampelTheme
 import com.nirune.potreta.presentation.viewmodel.StampViewModel
 import com.nirune.potreta.stamp.AppSettings
+import com.nirune.potreta.stamp.LocaleContext
 
 class MainActivity : ComponentActivity() {
 
     private val galleryViewModel: StampViewModel by viewModels()
     private val cameraViewModel: CameraViewModel by viewModels()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleContext.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

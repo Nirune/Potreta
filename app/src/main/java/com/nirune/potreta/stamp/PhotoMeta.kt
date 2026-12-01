@@ -13,7 +13,7 @@ import java.util.Locale
 /** Reads capture time and GPS coordinates from the photo itself, never from a live fix. */
 object PhotoMeta {
 
-    private val INDONESIAN = Locale("id", "ID")
+    private val LOCALE: Locale get() = AppSettings.locale()
 
     fun takenAt(context: Context, uri: Uri): Long {
         val exif = openExif(context, uri, requireOriginal = false)
@@ -50,7 +50,7 @@ object PhotoMeta {
     fun dateText(millis: Long): String = StampFormat.date(millis, "EEEE, d MMMM yyyy")
 
     fun shortDateTimeText(millis: Long): String =
-        SimpleDateFormat("d MMM HH:mm", INDONESIAN).format(Date(millis))
+        SimpleDateFormat("d MMM HH:mm", LOCALE).format(Date(millis))
 
     fun exifDateText(millis: Long): String =
         SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date(millis))
@@ -62,7 +62,7 @@ object PhotoMeta {
     fun reverseGeocode(context: Context, latitude: Double, longitude: Double): String? {
         return try {
             if (!Geocoder.isPresent()) return null
-            val geocoder = Geocoder(context, INDONESIAN)
+            val geocoder = Geocoder(context, LOCALE)
             @Suppress("DEPRECATION")
             val results = geocoder.getFromLocation(latitude, longitude, 1)
             val address = results?.firstOrNull() ?: return null

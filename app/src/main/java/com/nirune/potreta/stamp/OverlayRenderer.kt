@@ -398,7 +398,7 @@ object OverlayRenderer {
         val codePaint = whiteTextPaint(27f * u, bold = false, alpha = CODE_ALPHA, withShadow = true, u = u)
         val metrics = codePaint.fontMetrics
         val baseline = centerY - (metrics.ascent + metrics.descent) / 2f
-        val text = "Kode Foto: $code"
+        val text = "${StampFormat.codeLabel()}: $code"
         val maxWidth = width - 83f * u - 20f * u
         val measured = codePaint.measureText(text)
         if (measured > maxWidth && maxWidth > 0f) {
@@ -759,7 +759,7 @@ object OverlayRenderer {
         canvas.drawText(idShown, rightLeft, cursor + lineGap - idMetrics.ascent, idPaint)
     }
 
-    private val pureDayFormat = SimpleDateFormat("EEEE,", Locale("id", "ID"))
+    private val pureDayFormat get() = SimpleDateFormat("EEEE,", AppSettings.locale())
 
     // Pure Glass sizes, in units of u, from the reference artwork. Row and icon
     // gaps follow the same reference; where it is silent the closest value is used.
@@ -957,7 +957,7 @@ object OverlayRenderer {
         )
     }
 
-    private val editorialDayFormat = SimpleDateFormat("EEEE.", Locale("id", "ID"))
+    private val editorialDayFormat get() = SimpleDateFormat("EEEE.", AppSettings.locale())
 
     // Editorial sizes, in units of u. White monochrome only, thin line accents.
     private const val ED_TIME_TEXT = 92f
@@ -1463,7 +1463,7 @@ object OverlayRenderer {
     }
 
     private val vhsTimeFormat = SimpleDateFormat("a h:mm", Locale.US)
-    private val vhsDateFormat = SimpleDateFormat("MMM. d yyyy", Locale("id", "ID"))
+    private val vhsDateFormat get() = SimpleDateFormat("MMM. d yyyy", AppSettings.locale())
 
     // VHS sizes, in units of u. Monospace caps with a red and cyan tape ghost.
     private const val VHS_LEFT = 40f
@@ -1517,10 +1517,10 @@ object OverlayRenderer {
         val recPaint = paint(VHS_REC_TEXT)
 
         val timeLine = if (stampTimeMillis > 0L) vhsTimeFormat.format(Date(stampTimeMillis)) else time
-        val dateLine = if (stampTimeMillis > 0L) vhsDateFormat.format(Date(stampTimeMillis)).uppercase(Locale("id", "ID")) else ""
+        val dateLine = if (stampTimeMillis > 0L) vhsDateFormat.format(Date(stampTimeMillis)).uppercase(AppSettings.locale()) else ""
         val maxText = (width - left * 2f).coerceAtLeast(120f * u)
         val addrLines = if (!address.isNullOrBlank()) {
-            wrapText(address.replace('\n', ' ').trim().uppercase(Locale("id", "ID")), addrPaint, maxText, 2)
+            wrapText(address.replace('\n', ' ').trim().uppercase(AppSettings.locale()), addrPaint, maxText, 2)
         } else {
             emptyList()
         }
@@ -1674,7 +1674,7 @@ object OverlayRenderer {
         canvas.drawLine(body.right - size * 0.26f, body.top - size * 0.1f, body.right - size * 0.26f, body.top + size * 0.08f, stroke)
     }
 
-    private val hudDayFormat = SimpleDateFormat("EEEE", Locale("id", "ID"))
+    private val hudDayFormat get() = SimpleDateFormat("EEEE", AppSettings.locale())
 
     private const val HUD_CYAN = 0xFF3FD2F0.toInt()
 

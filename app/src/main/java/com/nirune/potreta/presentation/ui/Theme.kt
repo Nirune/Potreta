@@ -11,7 +11,7 @@ private val StampelBlue = Color(0xFF4F86F7)
 private val StampelBlueDark = Color(0xFF0B4DB5)
 private val StampelYellow = Color(0xFFF5B800)
 
-private val LightColors = lightColorScheme(
+internal val PotretaLight = lightColorScheme(
     primary = StampelBlue,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFD8E4FF),
@@ -30,7 +30,7 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant = Color(0xFF454B57),
 )
 
-private val DarkColors = darkColorScheme(
+internal val PotretaDark = darkColorScheme(
     primary = StampelBlue,
     onPrimary = Color(0xFF0B1E45),
     primaryContainer = Color(0xFF0B3A8C),
@@ -52,10 +52,11 @@ private val DarkColors = darkColorScheme(
 @Composable
 fun StampelTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    appTheme: AppTheme = AppTheme.POTRETA,
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = appTheme.scheme(darkTheme),
         content = content
     )
 }

@@ -102,7 +102,7 @@
     <string name="settings_nav_stamp">Stempel</string>
     <string name="settings_nav_stamp_sub">Format jam, format tanggal, watermark</string>
     <string name="settings_nav_camera">Kamera</string>
-    <string name="settings_nav_camera_sub">Garis bantu dan koordinat GPS di EXIF</string>
+    <string name="settings_nav_camera_sub">Garis bantu, suara rana, dan GPS di EXIF</string>
     <string name="settings_nav_storage">Penyimpanan</string>
     <string name="settings_nav_storage_sub">Kualitas JPEG</string>
     <string name="settings_stamp_title">Stempel</string>
@@ -199,4 +199,7 @@
     <string name="note_cancel">Batal</string>
     <string name="note_none">Tidak ada</string>
     <string name="camera_timer">Timer foto</string>
+    <string name="settings_sound">Suara</string>
+    <string name="settings_shutter_sound">Suara rana</string>
+    <string name="settings_shutter_sound_sub">Berbunyi saat memotret; diam kalau HP mode senyap atau getar</string>
 </resources>

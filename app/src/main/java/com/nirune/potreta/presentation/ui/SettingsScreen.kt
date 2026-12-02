@@ -153,6 +153,14 @@ private fun CameraSettingsScreen(onBack: () -> Unit) {
             onCheckedChange = { AppSettings.setShowGrid(context, it) }
         )
 
+        SectionLabel(stringResource(R.string.settings_sound))
+        SwitchRow(
+            title = stringResource(R.string.settings_shutter_sound),
+            subtitle = stringResource(R.string.settings_shutter_sound_sub),
+            checked = AppSettings.shutterSound,
+            onCheckedChange = { AppSettings.setShutterSound(context, it) }
+        )
+
         SectionLabel(stringResource(R.string.settings_location))
         SwitchRow(
             title = stringResource(R.string.settings_save_exif),

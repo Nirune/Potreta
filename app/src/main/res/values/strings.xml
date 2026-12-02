@@ -102,7 +102,7 @@
     <string name="settings_nav_stamp">Stamp</string>
     <string name="settings_nav_stamp_sub">Time format, date format, watermark</string>
     <string name="settings_nav_camera">Camera</string>
-    <string name="settings_nav_camera_sub">Grid lines and GPS coordinates in EXIF</string>
+    <string name="settings_nav_camera_sub">Grid lines, shutter sound and GPS in EXIF</string>
     <string name="settings_nav_storage">Storage</string>
     <string name="settings_nav_storage_sub">JPEG quality</string>
     <string name="settings_stamp_title">Stamp</string>
@@ -199,4 +199,7 @@
     <string name="note_cancel">Cancel</string>
     <string name="note_none">None</string>
     <string name="camera_timer">Self timer</string>
+    <string name="settings_sound">Sound</string>
+    <string name="settings_shutter_sound">Shutter sound</string>
+    <string name="settings_shutter_sound_sub">Plays when a photo is taken; silent while the phone is on silent or vibrate</string>
 </resources>

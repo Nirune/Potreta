@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.media.AudioManager
+import android.media.MediaActionSound
 import android.util.Rational
 import android.view.OrientationEventListener
 import android.view.Surface
@@ -511,6 +513,16 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     // rotation and settings that are current when the countdown ends.
     var countdown by remember { mutableIntStateOf(0) }
     val timedShot = remember { object { var run: () -> Unit = {} } }
+    // System shutter click, silent when the phone is on vibrate or silent.
+    val shutterClick = remember { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
+    DisposableEffect(shutterClick) { onDispose { shutterClick.release() } }
+    fun playShutter() {
+        if (!AppSettings.shutterSound) return
+        val audio = context.getSystemService(AudioManager::class.java)
+        if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        shutterClick.play(MediaActionSound.SHUTTER_CLICK)
+    }
+
     fun withTimer(shot: () -> Unit): () -> Unit {
         timedShot.run = shot
         return {
@@ -737,6 +749,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         onShutter = withTimer {
                             val capture = imageCapture ?: return@withTimer
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            playShutter()
                             triggerFlash()
                             capture.targetRotation = surfaceRotation(deviceRotation)
                             val takenAt = System.currentTimeMillis()
@@ -828,6 +841,7 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         onShutter = withTimer {
                             val capture = imageCapture ?: return@withTimer
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            playShutter()
                             triggerFlash()
                             capture.targetRotation = surfaceRotation(deviceRotation)
                             val takenAt = System.currentTimeMillis()

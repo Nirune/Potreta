@@ -249,7 +249,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 stampTimeMillis = stampTime,
                 sourceBitmap = bitmap,
                 iconContext = getApplication(),
-                watermark = watermark
+                watermark = watermark,
+                note = AppSettings.note
             )
             return StampSaver.save(
                 context = getApplication(),

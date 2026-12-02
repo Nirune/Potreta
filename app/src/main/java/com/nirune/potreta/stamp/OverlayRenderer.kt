@@ -63,7 +63,8 @@ object OverlayRenderer {
         stampTimeMillis: Long = 0L,
         sourceBitmap: Bitmap? = null,
         iconContext: Context? = null,
-        watermark: Boolean = false
+        watermark: Boolean = false,
+        note: String = ""
     ) {
         if (width <= 0 || height <= 0) return
         drawTemplate(
@@ -71,6 +72,60 @@ object OverlayRenderer {
             template, stampTimeMillis, sourceBitmap, iconContext
         )
         if (watermark) drawWatermark(canvas, width, height, iconContext)
+        if (note.isNotBlank()) drawNote(canvas, width, height, note.trim(), template)
+    }
+
+    private const val NOTE_TEXT = 30f
+    private const val NOTE_MARGIN = 36f
+    private const val NOTE_TOP = 44f
+    /** VHS keeps its REC tag in the top left corner, so the note starts below it. */
+    private const val NOTE_TOP_VHS = 124f
+
+    /**
+     * Free text label shared by every template. It sits in the top left corner, except for
+     * Minimal Corner whose stamp is at the top, where it moves to the bottom left.
+     */
+    private fun drawNote(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        note: String,
+        template: StampTemplate
+    ) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 300f).coerceAtLeast(0.3f)
+        val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = NOTE_TEXT * u
+            color = Color.WHITE
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val padH = 18f * u
+        val padV = 12f * u
+        val bar = 6f * u
+        val left = NOTE_MARGIN * u
+        val maxText = width * 0.62f - padH * 2f - bar
+        val lines = wrapText(note, textPaint, maxText, 3)
+        if (lines.isEmpty()) return
+        val metrics = textPaint.fontMetrics
+        val lineH = metrics.descent - metrics.ascent
+        val boxW = bar + padH * 2f + lines.maxOf { textPaint.measureText(it) }
+        val boxH = padV * 2f + lineH * lines.size
+        val top = when (template) {
+            StampTemplate.MINIMAL_CORNER ->
+                height - min(BOTTOM_MARGIN_BASE * u, height * 0.075f) - boxH
+            StampTemplate.VHS -> NOTE_TOP_VHS * u
+            else -> NOTE_TOP * u
+        }
+        val box = RectF(left, top, left + boxW, top + boxH)
+        val radius = 12f * u
+        val clip = Path().apply { addRoundRect(box, radius, radius, Path.Direction.CW) }
+        canvas.drawPath(clip, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(140, 0, 0, 0) })
+        canvas.save()
+        canvas.clipPath(clip)
+        canvas.drawRect(left, top, left + bar, top + boxH, Paint().apply { color = YELLOW })
+        canvas.restore()
+        lines.forEachIndexed { i, line ->
+            canvas.drawText(line, left + bar + padH, top + padV + lineH * i - metrics.ascent, textPaint)
+        }
     }
 
     private const val WATERMARK_ALPHA = 170

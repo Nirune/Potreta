@@ -33,6 +33,8 @@ object AppSettings {
     private const val KEY_QUALITY = "jpeg_quality"
     private const val KEY_GPS = "gps_in_exif"
     private const val KEY_GRID = "camera_grid"
+    private const val KEY_NOTE = "stamp_note"
+    const val NOTE_MAX_LENGTH = 80
 
     var use24Hour by mutableStateOf(true)
         private set
@@ -43,6 +45,8 @@ object AppSettings {
     var saveGpsInExif by mutableStateOf(false)
         private set
     var showGrid by mutableStateOf(false)
+        private set
+    var note by mutableStateOf("")
         private set
     var watermark by mutableStateOf(false)
         private set
@@ -65,6 +69,7 @@ object AppSettings {
             ?: JpegQuality.HIGH
         saveGpsInExif = prefs.getBoolean(KEY_GPS, false)
         showGrid = prefs.getBoolean(KEY_GRID, false)
+        note = prefs.getString(KEY_NOTE, "").orEmpty()
         watermark = StampTemplate.loadWatermark(context.applicationContext)
         language = AppLanguage.load(context.applicationContext)
         stampLanguage = StampLanguage.load(context.applicationContext)
@@ -107,6 +112,11 @@ object AppSettings {
     fun setShowGrid(context: Context, value: Boolean) {
         showGrid = value
         edit(context) { putBoolean(KEY_GRID, value) }
+    }
+
+    fun setNote(context: Context, value: String) {
+        note = value.trim().take(NOTE_MAX_LENGTH)
+        edit(context) { putString(KEY_NOTE, note) }
     }
 
     fun setWatermark(context: Context, value: Boolean) {

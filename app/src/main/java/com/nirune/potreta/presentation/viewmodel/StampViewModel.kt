@@ -318,6 +318,11 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         refreshPreview()
     }
 
+    fun onNoteChanged(value: String) {
+        AppSettings.setNote(getApplication(), value)
+        refreshPreview()
+    }
+
     fun onWatermarkChanged(value: Boolean) {
         AppSettings.setWatermark(getApplication(), value)
         refreshPreview()
@@ -516,7 +521,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                                 stampTimeMillis = stampTime,
                                 sourceBitmap = bitmap,
                                 iconContext = context,
-                                watermark = watermark
+                                watermark = watermark,
+                                note = AppSettings.note
                             )
                             StampSaver.save(
                                 context = context,
@@ -636,7 +642,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
             stampTimeMillis = stampTime,
             sourceBitmap = bitmap,
             iconContext = getApplication(),
-            watermark = watermark
+            watermark = watermark,
+            note = AppSettings.note
         )
     }
 

@@ -193,4 +193,9 @@
     <string name="settings_preview">Preview</string>
     <string name="settings_grid">3x3 grid lines</string>
     <string name="settings_grid_sub">Guide lines on the camera preview only, not printed on the photo</string>
+    <string name="note_title">Note</string>
+    <string name="note_hint">e.g. AC installation, room 2</string>
+    <string name="note_clear">Remove</string>
+    <string name="note_cancel">Cancel</string>
+    <string name="note_none">None</string>
 </resources>

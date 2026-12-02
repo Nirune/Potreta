@@ -193,4 +193,9 @@
     <string name="settings_preview">Pratinjau</string>
     <string name="settings_grid">Garis bantu 3x3</string>
     <string name="settings_grid_sub">Hanya di pratinjau kamera, tidak ikut tercetak di foto</string>
+    <string name="note_title">Catatan</string>
+    <string name="note_hint">misalnya: Pemasangan AC ruang 2</string>
+    <string name="note_clear">Hapus</string>
+    <string name="note_cancel">Batal</string>
+    <string name="note_none">Tidak ada</string>
 </resources>

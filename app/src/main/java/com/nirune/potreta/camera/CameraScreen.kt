@@ -135,6 +135,7 @@ import com.nirune.potreta.presentation.ui.AddressPickerView
 import com.nirune.potreta.presentation.ui.FilterSheet
 import com.nirune.potreta.presentation.ui.ManualAddressFavorites
 import com.nirune.potreta.presentation.ui.NearbyPickerEntry
+import com.nirune.potreta.presentation.ui.NoteDialog
 import com.nirune.potreta.presentation.ui.ProvideTextToolbar
 import com.nirune.potreta.presentation.ui.SavedBanner
 import com.nirune.potreta.presentation.ui.TemplateSheet
@@ -573,7 +574,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         viewModel.timeMode,
         viewModel.manualTime,
         viewModel.template,
-        viewModel.watermark
+        viewModel.watermark,
+        AppSettings.note
     ) {
         value = withContext(Dispatchers.Default) {
             val bitmap = Bitmap.createBitmap(overlayWidth, overlayHeight, Bitmap.Config.ARGB_8888)
@@ -588,7 +590,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 template = viewModel.template,
                 stampTimeMillis = stampTime,
                 iconContext = context,
-                watermark = viewModel.watermark
+                watermark = viewModel.watermark,
+                note = AppSettings.note
             )
             bitmap.asImageBitmap()
         }
@@ -956,11 +959,15 @@ private fun PreviewContent(
                 }
         )
         // Controls sit above the gesture surface so their taps are not treated as focus taps.
-        GridToggle(
+        Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 10.dp)
-        )
+                .padding(start = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            GridToggle()
+            NoteButton()
+        }
         ZoomControls(
             ratio = zoomRatio,
             minRatio = zoomRange.first,
@@ -1001,6 +1008,40 @@ private fun GridToggle(modifier: Modifier = Modifier) {
             contentDescription = stringResource(R.string.settings_grid),
             modifier = Modifier.size(22.dp),
             colorFilter = ColorFilter.tint(if (on) Color(0xFFF5B800) else Color.White)
+        )
+    }
+}
+
+/** Opens the stamp note editor; yellow while a note is set. */
+@Composable
+private fun NoteButton() {
+    val context = LocalContext.current
+    var editing by rememberSaveable { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable { editing = true },
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_note),
+            contentDescription = stringResource(R.string.note_title),
+            modifier = Modifier.size(22.dp),
+            colorFilter = ColorFilter.tint(
+                if (AppSettings.note.isNotEmpty()) Color(0xFFF5B800) else Color.White
+            )
+        )
+    }
+    if (editing) {
+        NoteDialog(
+            initial = AppSettings.note,
+            onConfirm = {
+                AppSettings.setNote(context, it)
+                editing = false
+            },
+            onDismiss = { editing = false }
         )
     }
 }

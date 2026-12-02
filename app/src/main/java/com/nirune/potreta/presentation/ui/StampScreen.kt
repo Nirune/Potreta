@@ -90,6 +90,7 @@ import com.nirune.potreta.R
 import com.nirune.potreta.presentation.viewmodel.StampAddressSource
 import com.nirune.potreta.presentation.viewmodel.StampTimeSource
 import com.nirune.potreta.presentation.viewmodel.StampViewModel
+import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.PhotoMeta
 import kotlinx.coroutines.delay
 import java.util.Calendar
@@ -108,6 +109,7 @@ fun StampScreen(
     var showTemplateSheet by rememberSaveable { mutableStateOf(false) }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     var showSaveSheet by rememberSaveable { mutableStateOf(false) }
+    var showNoteDialog by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -213,6 +215,7 @@ fun StampScreen(
                     },
                     onEditTemplate = { showTemplateSheet = true },
                     onEditFilter = { showFilterSheet = true },
+                    onEditNote = { showNoteDialog = true },
                     onSave = {
                         // A batch asks which photos to keep; a single photo saves straight away.
                         if (viewModel.selectedCount > 1) showSaveSheet = true else viewModel.save()
@@ -257,6 +260,17 @@ fun StampScreen(
                 showTimeSheet = false
             },
             onDismiss = { showTimeSheet = false }
+        )
+    }
+
+    if (showNoteDialog) {
+        NoteDialog(
+            initial = AppSettings.note,
+            onConfirm = {
+                viewModel.onNoteChanged(it)
+                showNoteDialog = false
+            },
+            onDismiss = { showNoteDialog = false }
         )
     }
 
@@ -532,6 +546,7 @@ private fun ControlPanel(
     onEditTime: () -> Unit,
     onEditTemplate: () -> Unit,
     onEditFilter: () -> Unit,
+    onEditNote: () -> Unit,
     onSave: () -> Unit
 ) {
     Column(
@@ -591,6 +606,14 @@ private fun ControlPanel(
                 enabled = !viewModel.isSaving
             )
         }
+        SettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            label = stringResource(R.string.note_title),
+            value = AppSettings.note.ifEmpty { stringResource(R.string.note_none) },
+            onClick = onEditNote,
+            drawableRes = R.drawable.ic_note,
+            enabled = !viewModel.isSaving
+        )
 
         val addressNotFromPhoto = viewModel.showAddress &&
             viewModel.addressSourceMode != StampAddressSource.PHOTO

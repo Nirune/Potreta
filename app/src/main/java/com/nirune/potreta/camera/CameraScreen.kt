@@ -97,6 +97,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -124,6 +125,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
@@ -505,6 +507,34 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         viewModel.consumeSavedPhoto()
     }
 
+    // Self timer. The holder always keeps the newest shutter action, so the shot uses the
+    // rotation and settings that are current when the countdown ends.
+    var countdown by remember { mutableIntStateOf(0) }
+    val timedShot = remember { object { var run: () -> Unit = {} } }
+    fun withTimer(shot: () -> Unit): () -> Unit {
+        timedShot.run = shot
+        return {
+            when {
+                countdown > 0 -> countdown = 0
+                AppSettings.timerSeconds > 0 -> countdown = AppSettings.timerSeconds
+                else -> shot()
+            }
+        }
+    }
+    LaunchedEffect(lensFacing, ratio) { countdown = 0 }
+    LaunchedEffect(countdown) {
+        if (countdown <= 0) return@LaunchedEffect
+        delay(1_000L)
+        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            countdown = 0
+        } else if (countdown == 1) {
+            countdown = 0
+            timedShot.run()
+        } else {
+            countdown -= 1
+        }
+    }
+
     fun triggerFocus(offset: Offset) {
         val cam = camera ?: return
         val point = previewView.meteringPointFactory.createPoint(offset.x, offset.y)
@@ -685,7 +715,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                                     zoomRange = zoomRange,
                                     onZoomBy = { factor -> setZoom(zoomRatio * factor) },
                                     onZoomSelect = ::setZoom,
-                                    savedUris = viewModel.savedUris
+                                    savedUris = viewModel.savedUris,
+                                    countdown = countdown
                                 )
                             }
                         }
@@ -703,8 +734,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                             showTimeSheet = true
                         },
                         onManualTime = viewModel.timeMode == CameraTimeMode.MANUAL,
-                        onShutter = {
-                            val capture = imageCapture ?: return@CameraBottomZone
+                        onShutter = withTimer {
+                            val capture = imageCapture ?: return@withTimer
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             triggerFlash()
                             capture.targetRotation = surfaceRotation(deviceRotation)
@@ -750,7 +781,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         zoomRange = zoomRange,
                         onZoomBy = { factor -> setZoom(zoomRatio * factor) },
                         onZoomSelect = ::setZoom,
-                        savedUris = viewModel.savedUris
+                        savedUris = viewModel.savedUris,
+                        countdown = countdown
                     )
                     CameraTopBar(
                         flashMode = flashMode,
@@ -793,8 +825,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                             showTimeSheet = true
                         },
                         onManualTime = viewModel.timeMode == CameraTimeMode.MANUAL,
-                        onShutter = {
-                            val capture = imageCapture ?: return@CameraBottomZone
+                        onShutter = withTimer {
+                            val capture = imageCapture ?: return@withTimer
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             triggerFlash()
                             capture.targetRotation = surfaceRotation(deviceRotation)
@@ -914,7 +946,8 @@ private fun PreviewContent(
     zoomRange: Pair<Float, Float>,
     onZoomBy: (Float) -> Unit,
     onZoomSelect: (Float) -> Unit,
-    savedUris: List<android.net.Uri>
+    savedUris: List<android.net.Uri>,
+    countdown: Int
 ) {
     val zoomBy by rememberUpdatedState(onZoomBy)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -967,6 +1000,7 @@ private fun PreviewContent(
         ) {
             GridToggle()
             NoteButton()
+            TimerButton()
         }
         ZoomControls(
             ratio = zoomRatio,
@@ -978,6 +1012,23 @@ private fun PreviewContent(
                 .align(Alignment.CenterEnd)
                 .padding(end = 10.dp)
         )
+        if (countdown > 0) {
+            Text(
+                text = countdown.toString(),
+                color = Color.White,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 120.sp,
+                    fontWeight = FontWeight.Bold,
+                    shadow = androidx.compose.ui.graphics.Shadow(
+                        color = Color.Black.copy(alpha = 0.6f),
+                        blurRadius = 24f
+                    )
+                ),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .rotate(overlayRotation(deviceRotation).toFloat())
+            )
+        }
         if (savedUris.isNotEmpty()) {
             SavedBanner(
                 message = stringResource(R.string.camera_saved),
@@ -1043,6 +1094,37 @@ private fun NoteButton() {
             },
             onDismiss = { editing = false }
         )
+    }
+}
+
+/** Cycles the self timer; shows the seconds in yellow while it is on. */
+@Composable
+private fun TimerButton() {
+    val context = LocalContext.current
+    val seconds = AppSettings.timerSeconds
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable { AppSettings.cycleTimer(context) },
+        contentAlignment = Alignment.Center
+    ) {
+        if (seconds == 0) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_timer),
+                contentDescription = stringResource(R.string.camera_timer),
+                modifier = Modifier.size(22.dp),
+                colorFilter = ColorFilter.tint(Color.White)
+            )
+        } else {
+            Text(
+                text = "${seconds}s",
+                color = Color(0xFFF5B800),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 

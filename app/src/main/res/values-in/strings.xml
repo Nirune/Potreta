@@ -198,4 +198,5 @@
     <string name="note_clear">Hapus</string>
     <string name="note_cancel">Batal</string>
     <string name="note_none">Tidak ada</string>
+    <string name="camera_timer">Timer foto</string>
 </resources>

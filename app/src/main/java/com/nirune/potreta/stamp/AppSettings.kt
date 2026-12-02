@@ -34,6 +34,8 @@ object AppSettings {
     private const val KEY_GPS = "gps_in_exif"
     private const val KEY_GRID = "camera_grid"
     private const val KEY_NOTE = "stamp_note"
+    private const val KEY_TIMER = "camera_timer"
+    val TIMER_OPTIONS = listOf(0, 3, 5, 10)
     const val NOTE_MAX_LENGTH = 80
 
     var use24Hour by mutableStateOf(true)
@@ -47,6 +49,9 @@ object AppSettings {
     var showGrid by mutableStateOf(false)
         private set
     var note by mutableStateOf("")
+        private set
+    /** Seconds to count down before the shutter fires; 0 means off. */
+    var timerSeconds by mutableStateOf(0)
         private set
     var watermark by mutableStateOf(false)
         private set
@@ -70,6 +75,7 @@ object AppSettings {
         saveGpsInExif = prefs.getBoolean(KEY_GPS, false)
         showGrid = prefs.getBoolean(KEY_GRID, false)
         note = prefs.getString(KEY_NOTE, "").orEmpty()
+        timerSeconds = prefs.getInt(KEY_TIMER, 0).takeIf { it in TIMER_OPTIONS } ?: 0
         watermark = StampTemplate.loadWatermark(context.applicationContext)
         language = AppLanguage.load(context.applicationContext)
         stampLanguage = StampLanguage.load(context.applicationContext)
@@ -112,6 +118,13 @@ object AppSettings {
     fun setShowGrid(context: Context, value: Boolean) {
         showGrid = value
         edit(context) { putBoolean(KEY_GRID, value) }
+    }
+
+    /** Moves to the next timer option: off, 3, 5, 10 seconds, then off again. */
+    fun cycleTimer(context: Context) {
+        val next = TIMER_OPTIONS[(TIMER_OPTIONS.indexOf(timerSeconds) + 1) % TIMER_OPTIONS.size]
+        timerSeconds = next
+        edit(context) { putInt(KEY_TIMER, next) }
     }
 
     fun setNote(context: Context, value: String) {

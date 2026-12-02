@@ -80,6 +80,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     )
     val toasts: SharedFlow<Int> = _toasts.asSharedFlow()
 
+    /** Photo saved by the last capture, shown with share and open actions until dismissed. */
+    var savedUris by mutableStateOf<List<Uri>>(emptyList())
+        private set
+
+    fun consumeSavedPhoto() {
+        savedUris = emptyList()
+    }
+
     val overlayAddress: String?
         get() {
             val manual = manualAddress.trim()
@@ -168,8 +176,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val result = withContext(Dispatchers.IO) {
                     runCatching { stampAndSave(jpeg, takenAt, stampTime, address, gps, targetAspect) }
                 }
-                result.onSuccess {
-                    _toasts.tryEmit(R.string.camera_saved)
+                result.onSuccess { uri ->
+                    savedUris = listOf(uri)
                 }.onFailure {
                     _toasts.tryEmit(R.string.camera_save_failed)
                 }

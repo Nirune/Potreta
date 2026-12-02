@@ -189,4 +189,5 @@
     <string name="gallery_pick_none">Clear</string>
     <string name="gallery_pick_close">Close</string>
     <string name="gallery_pick_confirm">Save %1$d photos</string>
+    <string name="common_share">Share</string>
 </resources>

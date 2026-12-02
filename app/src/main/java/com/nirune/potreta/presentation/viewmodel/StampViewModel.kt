@@ -77,7 +77,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var previewUri by mutableStateOf<Uri?>(null)
         private set
-    var lastSavedUri by mutableStateOf<Uri?>(null)
+    var lastSavedUris by mutableStateOf<List<Uri>>(emptyList())
         private set
     var timeSource by mutableStateOf(StampTimeSource.PHOTO)
         private set
@@ -181,7 +181,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         thumbnails.clear()
         thumbnailVersion++
         status = null
-        lastSavedUri = null
+        lastSavedUris = emptyList()
         timeSource = StampTimeSource.PHOTO
         manualTime = 0L
         viewModelScope.launch { loadPreview(uris.first()) }
@@ -270,7 +270,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         addressState = AddressUiState.OK
         thumbnailVersion++
         status = null
-        lastSavedUri = null
+        lastSavedUris = emptyList()
         timeSource = StampTimeSource.PHOTO
         manualTime = 0L
         onUseLiveLocation(false)
@@ -484,7 +484,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             var saved = 0
             var failed = 0
-            var lastUri: Uri? = null
+            val savedUris = mutableListOf<Uri>()
             for ((index, uri) in targets.withIndex()) {
                 progress = Progress(index + 1, targets.size)
                 val outcome = withContext(Dispatchers.IO) {
@@ -535,14 +535,14 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (outcome.isSuccess) {
                     saved++
-                    lastUri = outcome.getOrNull()
+                    outcome.getOrNull()?.let { savedUris.add(it) }
                 } else {
                     failed++
                 }
             }
             isSaving = false
             progress = null
-            lastSavedUri = lastUri
+            lastSavedUris = savedUris.toList()
             status = if (failed == 0 && saved > 0) {
                 null
             } else {
@@ -563,7 +563,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun consumeSavedUri() {
-        lastSavedUri = null
+        lastSavedUris = emptyList()
     }
 
     /**

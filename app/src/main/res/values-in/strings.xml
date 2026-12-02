@@ -189,4 +189,5 @@
     <string name="gallery_pick_none">Kosongkan</string>
     <string name="gallery_pick_close">Tutup</string>
     <string name="gallery_pick_confirm">Simpan %1$d foto</string>
+    <string name="common_share">Bagikan</string>
 </resources>

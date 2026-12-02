@@ -54,9 +54,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -95,7 +92,6 @@ import com.nirune.potreta.presentation.viewmodel.StampTimeSource
 import com.nirune.potreta.presentation.viewmodel.StampViewModel
 import com.nirune.potreta.stamp.PhotoMeta
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -107,9 +103,6 @@ fun StampScreen(
     onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val savedMessage = stringResource(R.string.gallery_saved)
-    val openLabel = stringResource(R.string.gallery_open)
-    val snackbarHost = remember { SnackbarHostState() }
     var showAddressSheet by rememberSaveable { mutableStateOf(false) }
     var showTimeSheet by rememberSaveable { mutableStateOf(false) }
     var showTemplateSheet by rememberSaveable { mutableStateOf(false) }
@@ -175,25 +168,10 @@ fun StampScreen(
         }
     }
 
-    LaunchedEffect(viewModel.lastSavedUri) {
-        val uri = viewModel.lastSavedUri ?: return@LaunchedEffect
-        // Auto-dismiss after ~2.5 s; a new save cancels this one and replaces it.
-        val result = withTimeoutOrNull(2_500L) {
-            snackbarHost.showSnackbar(
-                message = savedMessage,
-                actionLabel = openLabel
-            )
-        }
-        if (result == SnackbarResult.ActionPerformed) {
-            runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "image/jpeg")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                )
-            }
-        }
+    LaunchedEffect(viewModel.lastSavedUris) {
+        if (viewModel.lastSavedUris.isEmpty()) return@LaunchedEffect
+        // Long enough to reach for Share; a new save replaces the banner.
+        delay(5_000L)
         viewModel.consumeSavedUri()
     }
 
@@ -243,10 +221,13 @@ fun StampScreen(
             }
             // Floating above the content, below the top bar, so the save button
             // and controls stay tappable while the message is visible.
-            SnackbarHost(
-                hostState = snackbarHost,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            if (viewModel.lastSavedUris.isNotEmpty()) {
+                SavedBanner(
+                    message = stringResource(R.string.gallery_saved),
+                    uris = viewModel.lastSavedUris,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
         }
     }
 

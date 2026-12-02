@@ -39,6 +39,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +90,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -134,6 +136,7 @@ import com.nirune.potreta.presentation.ui.FilterSheet
 import com.nirune.potreta.presentation.ui.ManualAddressFavorites
 import com.nirune.potreta.presentation.ui.NearbyPickerEntry
 import com.nirune.potreta.presentation.ui.ProvideTextToolbar
+import com.nirune.potreta.presentation.ui.SavedBanner
 import com.nirune.potreta.presentation.ui.TemplateSheet
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoFilter
@@ -302,6 +305,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
     var reticle by remember { mutableStateOf<ReticleState?>(null) }
     var reticleCounter by remember { mutableIntStateOf(0) }
+    var zoomRatio by remember { mutableFloatStateOf(1f) }
+    var zoomRange by remember { mutableStateOf(1f to 1f) }
     val executor = remember { ContextCompat.getMainExecutor(context) }
 
     val flashAvailable = lensFacing == CameraSelector.LENS_FACING_BACK &&
@@ -470,6 +475,32 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         }
         info?.torchState?.observe(lifecycleOwner, torchObserver)
         onDispose { info?.torchState?.removeObserver(torchObserver) }
+    }
+
+    // Follow the camera's zoom limits; a rebind (lens or ratio change) starts again at its value.
+    DisposableEffect(camera, lifecycleOwner) {
+        val info = camera?.cameraInfo
+        val observer = androidx.lifecycle.Observer<androidx.camera.core.ZoomState> { state ->
+            zoomRange = state.minZoomRatio to state.maxZoomRatio
+            zoomRatio = state.zoomRatio
+        }
+        info?.zoomState?.observe(lifecycleOwner, observer)
+        onDispose { info?.zoomState?.removeObserver(observer) }
+    }
+
+    fun setZoom(value: Float) {
+        val cam = camera ?: return
+        val (min, max) = zoomRange
+        if (max <= min) return
+        val target = value.coerceIn(min, max)
+        zoomRatio = target
+        runCatching { cam.cameraControl.setZoomRatio(target) }
+    }
+
+    LaunchedEffect(viewModel.savedUris) {
+        if (viewModel.savedUris.isEmpty()) return@LaunchedEffect
+        delay(5_000L)
+        viewModel.consumeSavedPhoto()
     }
 
     fun triggerFocus(offset: Offset) {
@@ -645,7 +676,12 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                                     deviceRotation = deviceRotation,
                                     reticle = reticle,
                                     onReticleFinished = { reticle = null },
-                                    onTap = ::triggerFocus
+                                    onTap = ::triggerFocus,
+                                    zoomRatio = zoomRatio,
+                                    zoomRange = zoomRange,
+                                    onZoomBy = { factor -> setZoom(zoomRatio * factor) },
+                                    onZoomSelect = ::setZoom,
+                                    savedUris = viewModel.savedUris
                                 )
                             }
                         }
@@ -705,7 +741,12 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                         deviceRotation = deviceRotation,
                         reticle = reticle,
                         onReticleFinished = { reticle = null },
-                        onTap = ::triggerFocus
+                        onTap = ::triggerFocus,
+                        zoomRatio = zoomRatio,
+                        zoomRange = zoomRange,
+                        onZoomBy = { factor -> setZoom(zoomRatio * factor) },
+                        onZoomSelect = ::setZoom,
+                        savedUris = viewModel.savedUris
                     )
                     CameraTopBar(
                         flashMode = flashMode,
@@ -864,8 +905,14 @@ private fun PreviewContent(
     deviceRotation: Int,
     reticle: ReticleState?,
     onReticleFinished: () -> Unit,
-    onTap: (Offset) -> Unit
+    onTap: (Offset) -> Unit,
+    zoomRatio: Float,
+    zoomRange: Pair<Float, Float>,
+    onZoomBy: (Float) -> Unit,
+    onZoomSelect: (Float) -> Unit,
+    savedUris: List<android.net.Uri>
 ) {
+    val zoomBy by rememberUpdatedState(onZoomBy)
     Box(modifier = Modifier.fillMaxSize()) {
         // Detach from any previous holder before this node re-attaches the view.
         // Ratio switches between the normal and full-bleed layouts recreate this
@@ -901,7 +948,30 @@ private fun PreviewContent(
                 .pointerInput(Unit) {
                     detectTapGestures { offset -> onTap(offset) }
                 }
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) zoomBy(zoom) }
+                }
         )
+        // Controls sit above the gesture surface so their taps are not treated as focus taps.
+        ZoomControls(
+            ratio = zoomRatio,
+            minRatio = zoomRange.first,
+            maxRatio = zoomRange.second,
+            rotationDegrees = overlayRotation(deviceRotation),
+            onSelect = onZoomSelect,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 10.dp)
+        )
+        if (savedUris.isNotEmpty()) {
+            SavedBanner(
+                message = stringResource(R.string.camera_saved),
+                uris = savedUris,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 72.dp)
+            )
+        }
     }
 }
 

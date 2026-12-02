@@ -138,6 +138,7 @@ import com.nirune.potreta.presentation.ui.NearbyPickerEntry
 import com.nirune.potreta.presentation.ui.ProvideTextToolbar
 import com.nirune.potreta.presentation.ui.SavedBanner
 import com.nirune.potreta.presentation.ui.TemplateSheet
+import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoFilter
 import com.nirune.potreta.stamp.PhotoMeta
@@ -938,6 +939,8 @@ private fun PreviewContent(
                 modifier = Modifier.fillMaxSize()
             )
         }
+        // Composition guide on the preview only; it is never drawn into the saved photo.
+        if (AppSettings.showGrid) GridLines(modifier = Modifier.fillMaxSize())
         // Focus reticle sits above the stamp overlay and below the controls.
         FocusReticle(reticle = reticle, onFinished = onReticleFinished)
         // Transparent surface: consumes taps only inside the preview area, so the
@@ -953,6 +956,11 @@ private fun PreviewContent(
                 }
         )
         // Controls sit above the gesture surface so their taps are not treated as focus taps.
+        GridToggle(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 10.dp)
+        )
         ZoomControls(
             ratio = zoomRatio,
             minRatio = zoomRange.first,
@@ -971,6 +979,45 @@ private fun PreviewContent(
                     .align(Alignment.TopCenter)
                     .padding(top = 72.dp)
             )
+        }
+    }
+}
+
+/** Turns the 3x3 guide on or off from the preview; yellow while on, same setting as in Settings. */
+@Composable
+private fun GridToggle(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val on = AppSettings.showGrid
+    Box(
+        modifier = modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable { AppSettings.setShowGrid(context, !on) },
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_grid),
+            contentDescription = stringResource(R.string.settings_grid),
+            modifier = Modifier.size(22.dp),
+            colorFilter = ColorFilter.tint(if (on) Color(0xFFF5B800) else Color.White)
+        )
+    }
+}
+
+/** Rule of thirds: two vertical and two horizontal hairlines. */
+@Composable
+private fun GridLines(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val stroke = 1.dp.toPx()
+        for (i in 1..2) {
+            val x = size.width * i / 3f
+            val y = size.height * i / 3f
+            // A faint dark edge under the white line keeps it visible on bright scenes.
+            drawLine(Color.Black.copy(alpha = 0.25f), Offset(x, 0f), Offset(x, size.height), stroke * 2f)
+            drawLine(Color.Black.copy(alpha = 0.25f), Offset(0f, y), Offset(size.width, y), stroke * 2f)
+            drawLine(Color.White.copy(alpha = 0.55f), Offset(x, 0f), Offset(x, size.height), stroke)
+            drawLine(Color.White.copy(alpha = 0.55f), Offset(0f, y), Offset(size.width, y), stroke)
         }
     }
 }

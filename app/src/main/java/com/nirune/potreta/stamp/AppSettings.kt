@@ -32,6 +32,7 @@ object AppSettings {
     private const val KEY_DATE = "date_style"
     private const val KEY_QUALITY = "jpeg_quality"
     private const val KEY_GPS = "gps_in_exif"
+    private const val KEY_GRID = "camera_grid"
 
     var use24Hour by mutableStateOf(true)
         private set
@@ -40,6 +41,8 @@ object AppSettings {
     var jpegQuality by mutableStateOf(JpegQuality.HIGH)
         private set
     var saveGpsInExif by mutableStateOf(false)
+        private set
+    var showGrid by mutableStateOf(false)
         private set
     var watermark by mutableStateOf(false)
         private set
@@ -61,6 +64,7 @@ object AppSettings {
         jpegQuality = JpegQuality.entries.firstOrNull { it.name == prefs.getString(KEY_QUALITY, null) }
             ?: JpegQuality.HIGH
         saveGpsInExif = prefs.getBoolean(KEY_GPS, false)
+        showGrid = prefs.getBoolean(KEY_GRID, false)
         watermark = StampTemplate.loadWatermark(context.applicationContext)
         language = AppLanguage.load(context.applicationContext)
         stampLanguage = StampLanguage.load(context.applicationContext)
@@ -99,6 +103,11 @@ object AppSettings {
 
     /** Locale for dates and other stamp wording: its own choice, else the app language. */
     fun locale(): java.util.Locale = stampLanguage.toLocaleOrNull() ?: language.toLocale()
+
+    fun setShowGrid(context: Context, value: Boolean) {
+        showGrid = value
+        edit(context) { putBoolean(KEY_GRID, value) }
+    }
 
     fun setWatermark(context: Context, value: Boolean) {
         watermark = value

@@ -102,7 +102,7 @@
     <string name="settings_nav_stamp">Stempel</string>
     <string name="settings_nav_stamp_sub">Format jam, format tanggal, watermark</string>
     <string name="settings_nav_camera">Kamera</string>
-    <string name="settings_nav_camera_sub">Koordinat GPS di EXIF foto</string>
+    <string name="settings_nav_camera_sub">Garis bantu dan koordinat GPS di EXIF</string>
     <string name="settings_nav_storage">Penyimpanan</string>
     <string name="settings_nav_storage_sub">Kualitas JPEG</string>
     <string name="settings_stamp_title">Stempel</string>
@@ -190,4 +190,7 @@
     <string name="gallery_pick_close">Tutup</string>
     <string name="gallery_pick_confirm">Simpan %1$d foto</string>
     <string name="common_share">Bagikan</string>
+    <string name="settings_preview">Pratinjau</string>
+    <string name="settings_grid">Garis bantu 3x3</string>
+    <string name="settings_grid_sub">Hanya di pratinjau kamera, tidak ikut tercetak di foto</string>
 </resources>

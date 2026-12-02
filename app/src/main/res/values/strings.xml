@@ -102,7 +102,7 @@
     <string name="settings_nav_stamp">Stamp</string>
     <string name="settings_nav_stamp_sub">Time format, date format, watermark</string>
     <string name="settings_nav_camera">Camera</string>
-    <string name="settings_nav_camera_sub">GPS coordinates in the photo EXIF</string>
+    <string name="settings_nav_camera_sub">Grid lines and GPS coordinates in EXIF</string>
     <string name="settings_nav_storage">Storage</string>
     <string name="settings_nav_storage_sub">JPEG quality</string>
     <string name="settings_stamp_title">Stamp</string>
@@ -190,4 +190,7 @@
     <string name="gallery_pick_close">Close</string>
     <string name="gallery_pick_confirm">Save %1$d photos</string>
     <string name="common_share">Share</string>
+    <string name="settings_preview">Preview</string>
+    <string name="settings_grid">3x3 grid lines</string>
+    <string name="settings_grid_sub">Guide lines on the camera preview only, not printed on the photo</string>
 </resources>

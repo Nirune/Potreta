@@ -145,6 +145,14 @@ private fun StampSettingsScreen(onBack: () -> Unit) {
 private fun CameraSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     SettingsScaffold(title = stringResource(R.string.settings_camera_title), onBack = onBack) {
+        SectionLabel(stringResource(R.string.settings_preview))
+        SwitchRow(
+            title = stringResource(R.string.settings_grid),
+            subtitle = stringResource(R.string.settings_grid_sub),
+            checked = AppSettings.showGrid,
+            onCheckedChange = { AppSettings.setShowGrid(context, it) }
+        )
+
         SectionLabel(stringResource(R.string.settings_location))
         SwitchRow(
             title = stringResource(R.string.settings_save_exif),

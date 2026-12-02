@@ -184,4 +184,9 @@
     <string name="toolbar_copy">Salin</string>
     <string name="toolbar_paste">Tempel</string>
     <string name="toolbar_select_all">Pilih semua</string>
+    <string name="gallery_pick_title">Pilih foto yang disimpan</string>
+    <string name="gallery_pick_all">Pilih semua</string>
+    <string name="gallery_pick_none">Kosongkan</string>
+    <string name="gallery_pick_close">Tutup</string>
+    <string name="gallery_pick_confirm">Simpan %1$d foto</string>
 </resources>

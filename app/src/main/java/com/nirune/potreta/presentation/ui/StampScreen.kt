@@ -114,6 +114,7 @@ fun StampScreen(
     var showTimeSheet by rememberSaveable { mutableStateOf(false) }
     var showTemplateSheet by rememberSaveable { mutableStateOf(false) }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+    var showSaveSheet by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -233,7 +234,11 @@ fun StampScreen(
                         showTimeSheet = true
                     },
                     onEditTemplate = { showTemplateSheet = true },
-                    onEditFilter = { showFilterSheet = true }
+                    onEditFilter = { showFilterSheet = true },
+                    onSave = {
+                        // A batch asks which photos to keep; a single photo saves straight away.
+                        if (viewModel.selectedCount > 1) showSaveSheet = true else viewModel.save()
+                    }
                 )
             }
             // Floating above the content, below the top bar, so the save button
@@ -271,6 +276,20 @@ fun StampScreen(
                 showTimeSheet = false
             },
             onDismiss = { showTimeSheet = false }
+        )
+    }
+
+    if (showSaveSheet) {
+        // Reading the version keeps late thumbnails showing up while the sheet is open.
+        val version = viewModel.thumbnailVersion
+        SaveSelectionSheet(
+            count = viewModel.selectedCount,
+            thumbnail = { index -> if (version >= 0) viewModel.thumbnailAt(index) else null },
+            onConfirm = { indices ->
+                showSaveSheet = false
+                viewModel.save(indices)
+            },
+            onDismiss = { showSaveSheet = false }
         )
     }
 
@@ -531,7 +550,8 @@ private fun ControlPanel(
     onEditAddress: () -> Unit,
     onEditTime: () -> Unit,
     onEditTemplate: () -> Unit,
-    onEditFilter: () -> Unit
+    onEditFilter: () -> Unit,
+    onSave: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -628,7 +648,7 @@ private fun ControlPanel(
 
         val progress = viewModel.progress
         Button(
-            onClick = viewModel::save,
+            onClick = onSave,
             enabled = viewModel.selectedCount > 0 && !viewModel.isSaving,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(16.dp)

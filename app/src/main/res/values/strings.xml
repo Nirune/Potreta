@@ -184,4 +184,9 @@
     <string name="toolbar_copy">Copy</string>
     <string name="toolbar_paste">Paste</string>
     <string name="toolbar_select_all">Select all</string>
+    <string name="gallery_pick_title">Choose photos to save</string>
+    <string name="gallery_pick_all">Select all</string>
+    <string name="gallery_pick_none">Clear</string>
+    <string name="gallery_pick_close">Close</string>
+    <string name="gallery_pick_confirm">Save %1$d photos</string>
 </resources>

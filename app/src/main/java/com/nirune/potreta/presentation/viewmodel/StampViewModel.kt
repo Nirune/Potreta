@@ -468,10 +468,16 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun save() {
+    /** Saves every selected photo, or only those at [indices] when given. */
+    fun save(indices: Set<Int>? = null) {
         if (isSaving || selected.isEmpty()) return
         val context = getApplication<Application>()
-        val targets = selected
+        val targets = if (indices == null) {
+            selected
+        } else {
+            selected.filterIndexed { index, _ -> index in indices }
+        }
+        if (targets.isEmpty()) return
         val batchNow = System.currentTimeMillis()
         isSaving = true
         status = null

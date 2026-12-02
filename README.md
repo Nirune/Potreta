@@ -11,6 +11,7 @@ An Android app that stamps the time, date, and address onto your photos. No ads,
 ## ✨ Features
 
 - 🖼️ **Gallery mode**: pick several photos at once, then stamp them. Time and address can be set per photo. The time can come from the photo (EXIF `DateTimeOriginal`, falling back to `lastModified`), the current time, or a manual entry. The address can come from the photo's GPS, the device's current location, or a manual entry.
+- ✅ **Save checklist**: with several photos selected, saving shows a checklist so you can keep only the ones you want.
 - 📷 **Camera mode**: a CameraX preview at 1:1, 3:4, 9:16, and full ratios, tap-to-focus with exposure metering, flash modes Off/Auto/On/Torch, front and back camera switching, and the stamp shown live on the preview.
 - 🎨 **Eight templates**: Klasik, Liquid Glass, Pure Glass, Editorial, Classic Green, HUD, Minimal Corner, and VHS. One choice applies to both camera and gallery.
 - 🪄 **Photo filters**: Original, Bright, Warm, Cool, Vintage, Faded, Black and White, and Dramatic. They show live in the camera, there is a hold-to-compare button, and the stamp is never filtered.
@@ -113,6 +114,7 @@ Aplikasi Android untuk menambahkan stempel waktu, tanggal, dan alamat ke foto. T
 ### ✨ Fitur
 
 - 🖼️ **Mode Galeri**: pilih beberapa foto sekaligus, lalu bubuhkan stempel. Waktu dan alamat bisa diatur per foto. Sumber waktu: foto (EXIF `DateTimeOriginal`, fallback `lastModified`), waktu sekarang, atau manual. Sumber alamat: GPS foto, lokasi perangkat saat ini, atau manual.
+- ✅ **Checklist simpan**: kalau foto yang dipilih lebih dari satu, tombol simpan menampilkan daftar centang supaya bisa memilih foto mana yang disimpan.
 - 📷 **Mode Kamera**: pratinjau CameraX dengan rasio 1:1, 3:4, 9:16, dan Full, tap-to-focus dan pengukuran eksposur, flash Mati/Auto/Nyala/Senter, ganti kamera depan-belakang, dan stempel langsung di pratinjau.
 - 🎨 **Delapan templat**: Klasik, Liquid Glass, Pure Glass, Editorial, Classic Green, HUD, Minimal Corner, dan VHS. Satu pilihan berlaku untuk kamera dan galeri.
 - 🪄 **Filter foto**: Asli, Cerah, Hangat, Sejuk, Vintage, Pudar, Hitam Putih, dan Dramatis. Hasilnya terlihat langsung di kamera, ada tombol "Tahan untuk bandingkan", dan stempel tidak ikut terkena filter.

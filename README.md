@@ -12,6 +12,7 @@ An Android app that stamps the time, date, and address onto your photos. No ads,
 
 - 🖼️ **Gallery mode**: pick several photos at once, then stamp them. Time and address can be set per photo. The time can come from the photo (EXIF `DateTimeOriginal`, falling back to `lastModified`), the current time, or a manual entry. The address can come from the photo's GPS, the device's current location, or a manual entry.
 - ✅ **Save checklist**: with several photos selected, saving shows a checklist so you can keep only the ones you want.
+- ✂️ **Crop**: crop each gallery photo with a free frame or a locked ratio (original, 1:1, 3:4, 4:3, 9:16, 16:9). The stamp is drawn after the crop and the original file stays whole.
 - 📷 **Camera mode**: a CameraX preview at 1:1, 3:4, 9:16, and full ratios, tap-to-focus with exposure metering, flash modes Off/Auto/On/Torch, front and back camera switching, and the stamp shown live on the preview.
 - 🔍 **Zoom**: pinch the preview or use the quick buttons, which follow the zoom range your phone exposes to apps.
 - 🧭 **Camera helpers**: a 3x3 grid, a self timer of 3, 5, or 10 seconds, and a shutter sound that stays quiet in silent or vibrate mode.
@@ -119,6 +120,7 @@ Aplikasi Android untuk menambahkan stempel waktu, tanggal, dan alamat ke foto. T
 
 - 🖼️ **Mode Galeri**: pilih beberapa foto sekaligus, lalu bubuhkan stempel. Waktu dan alamat bisa diatur per foto. Sumber waktu: foto (EXIF `DateTimeOriginal`, fallback `lastModified`), waktu sekarang, atau manual. Sumber alamat: GPS foto, lokasi perangkat saat ini, atau manual.
 - ✅ **Checklist simpan**: kalau foto yang dipilih lebih dari satu, tombol simpan menampilkan daftar centang supaya bisa memilih foto mana yang disimpan.
+- ✂️ **Potong foto**: potong tiap foto di galeri dengan bingkai bebas atau rasio terkunci (asli, 1:1, 3:4, 4:3, 9:16, 16:9). Stempel digambar setelah dipotong dan file asli tetap utuh.
 - 📷 **Mode Kamera**: pratinjau CameraX dengan rasio 1:1, 3:4, 9:16, dan Full, tap-to-focus dan pengukuran eksposur, flash Mati/Auto/Nyala/Senter, ganti kamera depan-belakang, dan stempel langsung di pratinjau.
 - 🔍 **Zoom**: cubit pratinjau atau pakai tombol cepat yang mengikuti rentang zoom yang dibuka HP untuk aplikasi.
 - 🧭 **Bantuan kamera**: garis bantu 3x3, timer 3, 5, atau 10 detik, dan suara rana yang diam saat HP senyap atau getar.

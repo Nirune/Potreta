@@ -935,15 +935,13 @@ object OverlayRenderer {
     // Pure Glass sizes, in units of u, from the reference artwork. Row and icon
     // gaps follow the same reference; where it is silent the closest value is used.
     private const val PG_TIME_HEIGHT = 98f
-    private const val PG_ADDR_HEIGHT = 85f
-    private const val PG_CODE_ROW_HEIGHT = 30f
-    private const val PG_CODE_GAP = 36f
+    private const val PG_ADDR_HEIGHT = 108f
     private const val PG_PILL_GAP = 4f
     private const val PG_TIME_TEXT = 54f
     private const val PG_DATE_TEXT = 20f
     private const val PG_ADDR1_TEXT = 21f
     private const val PG_ADDR2_TEXT = 16f
-    private const val PG_CODE_TEXT = 16f
+    private const val PG_CODE_TEXT = 14f
     private const val PG_DIVIDER_WIDTH = 1.5f
     private const val PG_DIVIDER_HEIGHT = 55f
     private const val PG_ELEMENT_GAP = 32f
@@ -951,9 +949,11 @@ object OverlayRenderer {
     private const val PG_CONTENT_INDENT = 42f
     private const val PG_CAM_ICON = 48f
     private const val PG_PIN_ICON = 26f
-    private const val PG_CODE_ICON = 18f
+    private const val PG_CODE_ICON = 14f
+    private const val PG_CODE_ICON_GAP = 8f
+    private const val PG_LINE_GAP = 2f
 
-    /** Two stacked glass pills with a bare code row underneath. */
+    /** Two stacked glass pills; the photo code is the last line inside the bottom one. */
     private fun drawPureGlass(
         canvas: Canvas,
         width: Int,
@@ -975,12 +975,9 @@ object OverlayRenderer {
 
         val timeHeight = PG_TIME_HEIGHT * u
         val addrHeight = PG_ADDR_HEIGHT * u
-        val codeRowHeight = PG_CODE_ROW_HEIGHT * u
-        val codeGap = PG_CODE_GAP * u
         val pillGap = PG_PILL_GAP * u
 
-        val stackBottom = height - bottomMargin
-        val addrBottom = stackBottom - codeRowHeight - codeGap
+        val addrBottom = height - bottomMargin
         val addrTop = addrBottom - addrHeight
         // Without an address pill the time pill drops into the bottom position.
         val timeBottom = if (hasAddress) addrTop - pillGap else addrBottom
@@ -1012,9 +1009,16 @@ object OverlayRenderer {
         val camSize = PG_CAM_ICON * u
         val dividerWidth = PG_DIVIDER_WIDTH * u
         val dividerHeight = PG_DIVIDER_HEIGHT * u
+        val codeIcon = PG_CODE_ICON * u
+        val codeWidth = codeIcon + PG_CODE_ICON_GAP * u + codePaint.measureText(code)
+        // Without an address pill the code moves under the date in the time pill.
+        val dateColumnWidth = maxOf(
+            datePaint.measureText(dayLine),
+            datePaint.measureText(dateLine),
+            if (hasAddress) 0f else codeWidth
+        )
         val timeContentWidth = camSize + gap + dividerWidth + gap +
-            timePaint.measureText(time) + gap + dividerWidth + gap +
-            max(datePaint.measureText(dayLine), datePaint.measureText(dateLine))
+            timePaint.measureText(time) + gap + dividerWidth + gap + dateColumnWidth
         val timePillWidth = timeContentWidth + 2 * indent
 
         val pinHeight = PG_PIN_ICON * u
@@ -1029,7 +1033,8 @@ object OverlayRenderer {
         val shown2 = line2?.let { ellipsizeTo(it, addr2Paint, addrMaxInner) }
         val addrTextWidth = maxOf(
             addr1Paint.measureText(shown1),
-            shown2?.let { addr2Paint.measureText(it) } ?: 0f
+            shown2?.let { addr2Paint.measureText(it) } ?: 0f,
+            codeWidth
         )
         val addrPillWidth = if (!hasAddress) {
             0f
@@ -1073,16 +1078,31 @@ object OverlayRenderer {
         x += timePaint.measureText(time) + gap
         drawDivider(canvas, x, timeCenter, dividerHeight, dividerWidth)
         x += dividerWidth + gap
-        val dateHeight = (-datePaint.fontMetrics.ascent + datePaint.fontMetrics.descent) * 2 + 2f * u
+        val lineGap = PG_LINE_GAP * u
+        val codeMetrics = codePaint.fontMetrics
+        val codeLineHeight = -codeMetrics.ascent + codeMetrics.descent
+
+        /** Photo icon and code on one line whose top edge is [top]. */
+        fun codeLine(left: Float, top: Float) {
+            drawIcon(
+                iconContext, canvas, R.drawable.ic_pure_image,
+                left, top + (codeLineHeight - codeIcon) / 2f, codeIcon
+            )
+            canvas.drawText(code, left + codeIcon + PG_CODE_ICON_GAP * u, top - codeMetrics.ascent, codePaint)
+        }
+
+        val dateLineHeight = -datePaint.fontMetrics.ascent + datePaint.fontMetrics.descent
+        val dateHeight = dateLineHeight * 2 + lineGap +
+            if (hasAddress) 0f else lineGap + codeLineHeight
         val dateTop = timeCenter - dateHeight / 2f
         canvas.drawText(dayLine, x, dateTop - datePaint.fontMetrics.ascent, datePaint)
         canvas.drawText(
             dateLine,
             x,
-            dateTop - datePaint.fontMetrics.ascent +
-                (-datePaint.fontMetrics.ascent + datePaint.fontMetrics.descent) + 2f * u,
+            dateTop - datePaint.fontMetrics.ascent + dateLineHeight + lineGap,
             datePaint
         )
+        if (!hasAddress) codeLine(x, dateTop + (dateLineHeight + lineGap) * 2)
 
         // Address pill content.
         if (hasAddress) {
@@ -1099,34 +1119,20 @@ object OverlayRenderer {
             } else {
                 0f
             }
-            val textHeight = line1Height + 2f * u + line2Height
+            val textHeight = line1Height + lineGap + line2Height +
+                (if (shown2 != null) lineGap else 0f) + codeLineHeight
             val textTop = addrCenter - textHeight / 2f
             canvas.drawText(shown1, ax, textTop - addr1Paint.fontMetrics.ascent, addr1Paint)
             if (shown2 != null) {
                 canvas.drawText(
                     shown2,
                     ax,
-                    textTop + line1Height + 2f * u - addr2Paint.fontMetrics.ascent,
+                    textTop + line1Height + lineGap - addr2Paint.fontMetrics.ascent,
                     addr2Paint
                 )
             }
+            codeLine(ax, textTop + textHeight - codeLineHeight)
         }
-
-        // Bare code row, indented with the pill content.
-        val codeCenter = stackBottom - codeRowHeight / 2f
-        var cx = left + indent
-        drawIcon(
-            iconContext, canvas, R.drawable.ic_pure_image,
-            cx, codeCenter - PG_CODE_ICON * u / 2f, PG_CODE_ICON * u
-        )
-        cx += PG_CODE_ICON * u + 14f * u
-        val codeMetrics = codePaint.fontMetrics
-        canvas.drawText(
-            code,
-            cx,
-            codeCenter - (codeMetrics.ascent + codeMetrics.descent) / 2f,
-            codePaint
-        )
     }
 
     private val editorialDayFormat get() = SimpleDateFormat("EEEE.", AppSettings.locale())

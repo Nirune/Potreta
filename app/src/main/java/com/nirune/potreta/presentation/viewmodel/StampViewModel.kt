@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nirune.potreta.R
+import com.nirune.potreta.presentation.ui.PlacementSource
+import com.nirune.potreta.presentation.ui.placementSampleBackground
 import com.nirune.potreta.stamp.AddressResolver
 import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.BitmapLoader
@@ -26,6 +28,7 @@ import com.nirune.potreta.stamp.PhotoFilter
 import com.nirune.potreta.stamp.PhotoCode
 import com.nirune.potreta.stamp.PhotoMeta
 import com.nirune.potreta.stamp.PhotoUris
+import com.nirune.potreta.stamp.StampPlacement
 import com.nirune.potreta.stamp.StampSaver
 import com.nirune.potreta.stamp.StampTemplate
 import com.nirune.potreta.stamp.localized
@@ -338,6 +341,45 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         refreshPreview()
     }
 
+    fun onPlacementChanged(value: StampPlacement?) {
+        AppSettings.setPlacement(getApplication(), value)
+        refreshPreview()
+    }
+
+    /** The active photo as it will be saved but without the stamp, plus the stamp block itself. */
+    fun placementSource(): PlacementSource {
+        val base = previewBase
+        val info = prepared
+        val context = getApplication<Application>()
+        val background = if (base == null) {
+            placementSampleBackground()
+        } else {
+            val crop = activeCrop
+            val copy = if (crop.isFull) base.copy(Bitmap.Config.ARGB_8888, true) else crop.copyOf(base)
+            filter.applyInPlace(copy)
+            copy
+        }
+        val stampTime = info?.let { stampTimeFor(it, clockMillis, previewUri) } ?: clockMillis
+        val address = if (!showAddress) {
+            null
+        } else {
+            addressFor(previewUri)
+                ?: context.localized().getString(R.string.template_preview_address)
+        }
+        val layer = OverlayRenderer.layer(
+            width = background.width,
+            height = background.height,
+            time = PhotoMeta.timeText(stampTime),
+            date = PhotoMeta.dateText(stampTime),
+            address = address,
+            code = info?.code ?: "ABCDEFGHJK1234",
+            template = template,
+            stampTimeMillis = stampTime,
+            iconContext = context
+        )
+        return PlacementSource(background, layer)
+    }
+
     fun onNoteChanged(value: String) {
         AppSettings.setNote(getApplication(), value)
         refreshPreview()
@@ -547,7 +589,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                                 sourceBitmap = bitmap,
                                 iconContext = context,
                                 watermark = watermark,
-                                note = AppSettings.note
+                                note = AppSettings.note,
+                                placement = AppSettings.placement
                             )
                             StampSaver.save(
                                 context = context,
@@ -678,7 +721,8 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
             sourceBitmap = bitmap,
             iconContext = getApplication(),
             watermark = watermark,
-            note = AppSettings.note
+            note = AppSettings.note,
+            placement = AppSettings.placement
         )
     }
 

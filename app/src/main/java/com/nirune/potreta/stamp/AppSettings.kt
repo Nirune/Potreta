@@ -34,6 +34,9 @@ object AppSettings {
     private const val KEY_GPS = "gps_in_exif"
     private const val KEY_GRID = "camera_grid"
     private const val KEY_NOTE = "stamp_note"
+    private const val KEY_PLACE_X = "stamp_place_x"
+    private const val KEY_PLACE_Y = "stamp_place_y"
+    private const val KEY_PLACE_SCALE = "stamp_place_scale"
     private const val KEY_TIMER = "camera_timer"
     private const val KEY_SOUND = "shutter_sound"
     val TIMER_OPTIONS = listOf(0, 3, 5, 10)
@@ -58,6 +61,9 @@ object AppSettings {
         private set
     var watermark by mutableStateOf(false)
         private set
+    /** Where the user moved the stamp; null keeps the template's own spot and size. */
+    var placement by mutableStateOf<StampPlacement?>(null)
+        private set
     var language by mutableStateOf(AppLanguage.SYSTEM)
         private set
     var stampLanguage by mutableStateOf(StampLanguage.FOLLOW_APP)
@@ -81,6 +87,15 @@ object AppSettings {
         shutterSound = prefs.getBoolean(KEY_SOUND, true)
         timerSeconds = prefs.getInt(KEY_TIMER, 0).takeIf { it in TIMER_OPTIONS } ?: 0
         watermark = StampTemplate.loadWatermark(context.applicationContext)
+        placement = if (prefs.contains(KEY_PLACE_X)) {
+            StampPlacement(
+                prefs.getFloat(KEY_PLACE_X, 0f),
+                prefs.getFloat(KEY_PLACE_Y, 1f),
+                prefs.getFloat(KEY_PLACE_SCALE, 1f)
+            )
+        } else {
+            null
+        }
         language = AppLanguage.load(context.applicationContext)
         stampLanguage = StampLanguage.load(context.applicationContext)
         loaded = true
@@ -144,6 +159,21 @@ object AppSettings {
     fun setWatermark(context: Context, value: Boolean) {
         watermark = value
         StampTemplate.saveWatermark(context.applicationContext, value)
+    }
+
+    fun setPlacement(context: Context, value: StampPlacement?) {
+        placement = value
+        edit(context) {
+            if (value == null) {
+                remove(KEY_PLACE_X)
+                remove(KEY_PLACE_Y)
+                remove(KEY_PLACE_SCALE)
+            } else {
+                putFloat(KEY_PLACE_X, value.x)
+                putFloat(KEY_PLACE_Y, value.y)
+                putFloat(KEY_PLACE_SCALE, value.scale)
+            }
+        }
     }
 
     private inline fun edit(context: Context, block: android.content.SharedPreferences.Editor.() -> Unit) {

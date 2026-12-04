@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nirune.potreta.R
+import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.StampTemplate
 import com.nirune.potreta.stamp.localized
@@ -61,6 +62,7 @@ fun TemplateSheet(
     watermark: Boolean,
     onWatermarkChange: (Boolean) -> Unit,
     onSelect: (StampTemplate) -> Unit,
+    onEditPlacement: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -123,7 +125,30 @@ fun TemplateSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp),
+                    .padding(top = 16.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onEditPlacement)
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.place_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = stringResource(
+                        if (AppSettings.placement == null) R.string.place_default else R.string.place_custom
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {

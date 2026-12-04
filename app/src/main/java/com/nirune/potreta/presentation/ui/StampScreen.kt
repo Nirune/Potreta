@@ -111,6 +111,7 @@ fun StampScreen(
     var showSaveSheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
     var showCrop by rememberSaveable { mutableStateOf(false) }
+    var showPlacement by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -316,11 +317,27 @@ fun StampScreen(
         )
     }
 
+    if (showPlacement) {
+        PlacementDialog(
+            initial = AppSettings.placement,
+            load = { viewModel.placementSource() },
+            onConfirm = {
+                viewModel.onPlacementChanged(it)
+                showPlacement = false
+            },
+            onDismiss = { showPlacement = false }
+        )
+    }
+
     if (showTemplateSheet) {
         TemplateSheet(
             selected = viewModel.template,
             watermark = viewModel.watermark,
             onWatermarkChange = viewModel::onWatermarkChanged,
+            onEditPlacement = {
+                showTemplateSheet = false
+                showPlacement = true
+            },
             onSelect = { template ->
                 viewModel.onTemplateChanged(template)
                 showTemplateSheet = false

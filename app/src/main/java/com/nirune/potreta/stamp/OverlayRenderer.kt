@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -18,11 +19,13 @@ import com.nirune.potreta.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Draws the bottom left stamp directly onto the photo canvas.
+ * Draws the stamp directly onto the photo canvas, at the template's own spot or at a user chosen
+ * [StampPlacement].
  * Every size is relative to u = photo width / 1086, capped on short photos so
  * the whole block never takes more than MAX_STAMP_HEIGHT_FRACTION of the height.
  */
@@ -64,15 +67,97 @@ object OverlayRenderer {
         sourceBitmap: Bitmap? = null,
         iconContext: Context? = null,
         watermark: Boolean = false,
-        note: String = ""
+        note: String = "",
+        placement: StampPlacement? = null
     ) {
         if (width <= 0 || height <= 0) return
-        drawTemplate(
-            canvas, width, height, time, date, address, code,
-            template, stampTimeMillis, sourceBitmap, iconContext
-        )
+        val content = StampContent(time, date, address, code, template, stampTimeMillis, iconContext)
+        val bounds = placement?.let { measureBounds(width, height, content) }
+        if (placement == null || bounds == null) {
+            drawTemplate(canvas, width, height, content, sourceBitmap)
+        } else {
+            val placed = placement.resolve(bounds.width(), bounds.height(), width, height)
+            val matrix = Matrix().apply {
+                setTranslate(-bounds.left, -bounds.top)
+                postScale(placed.scale, placed.scale)
+                postTranslate(placed.left, placed.top)
+            }
+            canvas.save()
+            canvas.concat(matrix)
+            drawTemplate(canvas, width, height, content, sourceBitmap, compact = true, matrix = matrix)
+            canvas.restore()
+        }
+        // The REC tag belongs to the frame, not to the movable block.
+        if (template == StampTemplate.VHS) drawVhsRec(canvas, width, height)
         if (watermark) drawWatermark(canvas, width, height, iconContext)
         if (note.isNotBlank()) drawNote(canvas, width, height, note.trim(), template)
+    }
+
+    /** The movable stamp block on its own transparent layer, plus the area it covers. */
+    class StampLayer(val bitmap: Bitmap, val bounds: RectF)
+
+    /** Renders only the movable block, for the position editor. Null when nothing is visible. */
+    fun layer(
+        width: Int,
+        height: Int,
+        time: String,
+        date: String,
+        address: String?,
+        code: String,
+        template: StampTemplate,
+        stampTimeMillis: Long,
+        iconContext: Context?
+    ): StampLayer? {
+        if (width <= 0 || height <= 0) return null
+        val content = StampContent(time, date, address, code, template, stampTimeMillis, iconContext)
+        val bounds = measureBounds(width, height, content) ?: return null
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        drawTemplate(Canvas(bitmap), width, height, content, null, compact = true)
+        return StampLayer(bitmap, bounds)
+    }
+
+    private class StampContent(
+        val time: String,
+        val date: String,
+        val address: String?,
+        val code: String,
+        val template: StampTemplate,
+        val stampTimeMillis: Long,
+        val iconContext: Context?
+    )
+
+    private const val MEASURE_EDGE = 480f
+    /** Faint shadows and fades below this alpha do not count as part of the block. */
+    private const val MEASURE_ALPHA = 24
+
+    /** Draws the block small and off screen, then finds the rectangle of visible pixels. */
+    private fun measureBounds(width: Int, height: Int, content: StampContent): RectF? {
+        val k = min(1f, MEASURE_EDGE / max(width, height))
+        val w = ceil(width * k).toInt().coerceAtLeast(1)
+        val h = ceil(height * k).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.scale(k, k)
+        drawTemplate(canvas, width, height, content, null, compact = true)
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        bitmap.recycle()
+        var left = w
+        var top = h
+        var right = -1
+        var bottom = -1
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                if (pixels[y * w + x] ushr 24 > MEASURE_ALPHA) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < top) top = y
+                    bottom = y
+                }
+            }
+        }
+        if (right < 0) return null
+        return RectF(left / k, top / k, min(width.toFloat(), (right + 1) / k), min(height.toFloat(), (bottom + 1) / k))
     }
 
     private const val NOTE_TEXT = 30f
@@ -168,20 +253,27 @@ object OverlayRenderer {
         drawable.draw(canvas)
     }
 
+    /**
+     * [compact] keeps full width decorations within the block, so it can be moved. [matrix] is the
+     * move applied to the canvas, which the glass templates need to blur the right part of the photo.
+     */
     private fun drawTemplate(
         canvas: Canvas,
         width: Int,
         height: Int,
-        time: String,
-        date: String,
-        address: String?,
-        code: String,
-        template: StampTemplate,
-        stampTimeMillis: Long,
+        content: StampContent,
         sourceBitmap: Bitmap?,
-        iconContext: Context?
+        compact: Boolean = false,
+        matrix: Matrix? = null
     ) {
         if (width <= 0 || height <= 0) return
+        val time = content.time
+        val date = content.date
+        val address = content.address
+        val code = content.code
+        val template = content.template
+        val stampTimeMillis = content.stampTimeMillis
+        val iconContext = content.iconContext
         if (template == StampTemplate.LIQUID_GLASS) {
             drawLiquidGlass(
                 canvas = canvas,
@@ -191,7 +283,8 @@ object OverlayRenderer {
                 address = address,
                 code = code,
                 stampTimeMillis = stampTimeMillis,
-                sourceBitmap = sourceBitmap
+                sourceBitmap = sourceBitmap,
+                matrix = matrix
             )
             return
         }
@@ -205,7 +298,8 @@ object OverlayRenderer {
                 code = code,
                 stampTimeMillis = stampTimeMillis,
                 sourceBitmap = sourceBitmap,
-                iconContext = iconContext
+                iconContext = iconContext,
+                matrix = matrix
             )
             return
         }
@@ -336,7 +430,17 @@ object OverlayRenderer {
             strokeWidth = 1.5f * u
             style = Paint.Style.STROKE
         }
-        canvas.drawLine(27f * u, dividerY, width - 25f * u, dividerY, dividerPaint)
+        val dividerRight = if (compact) {
+            val codeWidth = whiteTextPaint(27f * u, bold = false, alpha = CODE_ALPHA, withShadow = false, u = u)
+                .measureText("${StampFormat.codeLabel()}: $code")
+            val addressWidth = addressLayout?.let { layout ->
+                (0 until layout.lineCount).maxOfOrNull { layout.getLineWidth(it) }
+            } ?: 0f
+            min(width - 25f * u, maxOf(83f * u + codeWidth, 60f * u + datePaint.measureText(date), 60f * u + addressWidth))
+        } else {
+            width - 25f * u
+        }
+        canvas.drawLine(27f * u, dividerY, dividerRight, dividerY, dividerPaint)
 
         drawBottomRow(canvas, width, bottomCenterY, u, code)
 
@@ -545,11 +649,22 @@ object OverlayRenderer {
         cutTop: Int,
         cutWidth: Int,
         cutHeight: Int,
-        divisor: Int
+        divisor: Int,
+        matrix: Matrix?
     ): Bitmap? {
         if (cutWidth <= 4 || cutHeight <= 4) return null
         return try {
-            val cut = Bitmap.createBitmap(source, cutLeft, cutTop, cutWidth, cutHeight)
+            val cut = if (matrix == null) {
+                Bitmap.createBitmap(source, cutLeft, cutTop, cutWidth, cutHeight)
+            } else {
+                // Take the photo pixels that end up behind the block after it is moved.
+                val back = Matrix()
+                matrix.invert(back)
+                back.postTranslate(-cutLeft.toFloat(), -cutTop.toFloat())
+                Bitmap.createBitmap(cutWidth, cutHeight, Bitmap.Config.ARGB_8888).also {
+                    Canvas(it).drawBitmap(source, back, Paint(Paint.FILTER_BITMAP_FLAG))
+                }
+            }
             val small = Bitmap.createScaledBitmap(
                 cut,
                 max(1, cutWidth / divisor),
@@ -642,7 +757,8 @@ object OverlayRenderer {
         address: String?,
         code: String,
         stampTimeMillis: Long,
-        sourceBitmap: Bitmap?
+        sourceBitmap: Bitmap?,
+        matrix: Matrix?
     ) {
         val u = min(width / BASE_WIDTH, height * 0.34f / 240f).coerceAtLeast(0.3f)
         val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
@@ -739,7 +855,7 @@ object OverlayRenderer {
             val cutRight = min(sourceBitmap.width, right.toInt())
             val cutBottom = min(sourceBitmap.height, bottom.toInt())
             val blurred = createBlurredCut(
-                sourceBitmap, cutLeft, cutTop, cutRight - cutLeft, cutBottom - cutTop, 16
+                sourceBitmap, cutLeft, cutTop, cutRight - cutLeft, cutBottom - cutTop, 16, matrix
             )
             if (blurred != null) {
                 val save = canvas.save()
@@ -847,7 +963,8 @@ object OverlayRenderer {
         code: String,
         stampTimeMillis: Long,
         sourceBitmap: Bitmap?,
-        iconContext: Context?
+        iconContext: Context?,
+        matrix: Matrix?
     ) {
         val u = min(width / BASE_WIDTH, height * 0.34f / 270f).coerceAtLeast(0.3f)
         val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
@@ -931,7 +1048,7 @@ object OverlayRenderer {
         val cutRight = min(sourceBitmap?.width ?: width, max(timeRect.right, addrRect.right).toInt())
         val cutBottom = min(sourceBitmap?.height ?: height, addrBottom.toInt())
         val blurred = sourceBitmap?.takeIf { !it.isRecycled }?.let {
-            createBlurredCut(it, cutLeft, cutTop, cutRight - cutLeft, cutBottom - cutTop, 12)
+            createBlurredCut(it, cutLeft, cutTop, cutRight - cutLeft, cutBottom - cutTop, 12, matrix)
         }
         drawGlassBase(canvas, timePath, timeRect, blurred, cutLeft, cutTop, u)
         if (hasAddress) {
@@ -1542,34 +1659,16 @@ object OverlayRenderer {
         val u = min(width / BASE_WIDTH, height * 0.34f / 300f).coerceAtLeast(0.3f)
         val bottomMargin = min(BOTTOM_MARGIN_BASE * u, height * 0.075f)
         val left = VHS_LEFT * u
-        val ghost = VHS_GHOST * u
 
-        fun paint(size: Float): TextPaint =
-            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = size * u
-                color = Color.WHITE
-                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                letterSpacing = 0.04f
-            }
+        fun paint(size: Float): TextPaint = vhsPaint(size * u)
 
-        // Three passes: cyan ghost to the left, red ghost to the right, white on top.
-        fun ghosted(text: String, x: Float, baseline: Float, base: TextPaint) {
-            val cyan = TextPaint(base).apply { color = Color.argb(150, 0, 230, 255) }
-            val red = TextPaint(base).apply { color = Color.argb(150, 255, 40, 60) }
-            val white = TextPaint(base).apply {
-                color = Color.WHITE
-                setShadowLayer(3f * u, 0f, 1f * u, Color.argb(140, 0, 0, 0))
-            }
-            canvas.drawText(text, x - ghost, baseline, cyan)
-            canvas.drawText(text, x + ghost, baseline, red)
-            canvas.drawText(text, x, baseline, white)
-        }
+        fun ghosted(text: String, x: Float, baseline: Float, base: TextPaint) =
+            drawGhosted(canvas, text, x, baseline, base, u)
 
         val timePaint = paint(VHS_TIME_TEXT)
         val datePaint = paint(VHS_DATE_TEXT)
         val addrPaint = paint(VHS_ADDR_TEXT)
         val codePaint = paint(VHS_CODE_TEXT)
-        val recPaint = paint(VHS_REC_TEXT)
 
         val timeLine = if (stampTimeMillis > 0L) vhsTimeFormat.format(Date(stampTimeMillis)) else time
         val dateLine = if (stampTimeMillis > 0L) vhsDateFormat.format(Date(stampTimeMillis)).uppercase(AppSettings.locale()) else ""
@@ -1598,15 +1697,42 @@ object OverlayRenderer {
         }
         y -= lineH(timePaint) + gap
         ghosted(timeLine, left, y - timePaint.fontMetrics.ascent, timePaint)
+    }
 
-        // REC tag in the top left corner.
+    /** REC tag in the top left corner. */
+    private fun drawVhsRec(canvas: Canvas, width: Int, height: Int) {
+        val u = min(width / BASE_WIDTH, height * 0.34f / 300f).coerceAtLeast(0.3f)
+        val left = VHS_LEFT * u
+        val recPaint = vhsPaint(VHS_REC_TEXT * u)
         val recTop = 52f * u
-        val recCenter = recTop + lineH(recPaint) / 2f
+        val recCenter = recTop + (recPaint.fontMetrics.descent - recPaint.fontMetrics.ascent) / 2f
         canvas.drawCircle(
             left + 12f * u, recCenter, 12f * u,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(240, 255, 40, 50) }
         )
-        ghosted("REC", left + 34f * u, recTop - recPaint.fontMetrics.ascent, recPaint)
+        drawGhosted(canvas, "REC", left + 34f * u, recTop - recPaint.fontMetrics.ascent, recPaint, u)
+    }
+
+    private fun vhsPaint(size: Float): TextPaint =
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size
+            color = Color.WHITE
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            letterSpacing = 0.04f
+        }
+
+    /** Three passes: cyan ghost to the left, red ghost to the right, white on top. */
+    private fun drawGhosted(canvas: Canvas, text: String, x: Float, baseline: Float, base: TextPaint, u: Float) {
+        val ghost = VHS_GHOST * u
+        val cyan = TextPaint(base).apply { color = Color.argb(150, 0, 230, 255) }
+        val red = TextPaint(base).apply { color = Color.argb(150, 255, 40, 60) }
+        val white = TextPaint(base).apply {
+            color = Color.WHITE
+            setShadowLayer(3f * u, 0f, 1f * u, Color.argb(140, 0, 0, 0))
+        }
+        canvas.drawText(text, x - ghost, baseline, cyan)
+        canvas.drawText(text, x + ghost, baseline, red)
+        canvas.drawText(text, x, baseline, white)
     }
 
 

@@ -144,7 +144,11 @@ import com.nirune.potreta.presentation.ui.ProvideTextToolbar
 import com.nirune.potreta.presentation.ui.SavedBanner
 import com.nirune.potreta.presentation.ui.TemplateSheet
 import com.nirune.potreta.stamp.AppSettings
+import com.nirune.potreta.presentation.ui.PlacementDialog
+import com.nirune.potreta.presentation.ui.PlacementSource
+import com.nirune.potreta.presentation.ui.placementSampleBackground
 import com.nirune.potreta.stamp.OverlayRenderer
+import com.nirune.potreta.stamp.localized
 import com.nirune.potreta.stamp.PhotoFilter
 import com.nirune.potreta.stamp.PhotoMeta
 import java.util.Calendar
@@ -303,6 +307,9 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
     var showTimeSheet by remember { mutableStateOf(false) }
     var showTemplateSheet by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showPlacement by remember { mutableStateOf(false) }
+    /** Still frame of the preview, taken when the position editor opens. */
+    var placementShot by remember { mutableStateOf<Bitmap?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var previewUseCase by remember { mutableStateOf<Preview?>(null) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
@@ -617,7 +624,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         viewModel.manualTime,
         viewModel.template,
         viewModel.watermark,
-        AppSettings.note
+        AppSettings.note,
+        AppSettings.placement
     ) {
         value = withContext(Dispatchers.Default) {
             val bitmap = Bitmap.createBitmap(overlayWidth, overlayHeight, Bitmap.Config.ARGB_8888)
@@ -633,7 +641,8 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
                 stampTimeMillis = stampTime,
                 iconContext = context,
                 watermark = viewModel.watermark,
-                note = AppSettings.note
+                note = AppSettings.note,
+                placement = AppSettings.placement
             )
             bitmap.asImageBitmap()
         }
@@ -933,11 +942,44 @@ fun CameraScreen(viewModel: CameraViewModel, onOpenGallery: () -> Unit) {
         )
     }
 
+    if (showPlacement) {
+        PlacementDialog(
+            initial = AppSettings.placement,
+            load = {
+                val background = placementShot ?: placementSampleBackground()
+                val layer = OverlayRenderer.layer(
+                    width = background.width,
+                    height = background.height,
+                    time = PhotoMeta.timeText(stampTime),
+                    date = PhotoMeta.dateText(stampTime),
+                    address = address ?: context.localized().getString(R.string.template_preview_address),
+                    code = PREVIEW_CODE_PLACEHOLDER,
+                    template = viewModel.template,
+                    stampTimeMillis = stampTime,
+                    iconContext = context
+                )
+                PlacementSource(background, layer)
+            },
+            onConfirm = {
+                AppSettings.setPlacement(context, it)
+                showPlacement = false
+            },
+            onDismiss = {
+                showPlacement = false
+            }
+        )
+    }
+
     if (showTemplateSheet) {
         TemplateSheet(
             selected = viewModel.template,
             watermark = viewModel.watermark,
             onWatermarkChange = viewModel::onWatermarkChanged,
+            onEditPlacement = {
+                placementShot = previewView.bitmap
+                showTemplateSheet = false
+                showPlacement = true
+            },
             onSelect = { template ->
                 viewModel.onTemplateChanged(template)
                 showTemplateSheet = false

@@ -210,4 +210,10 @@
     <string name="crop_free">Bebas</string>
     <string name="crop_original">Asli</string>
     <string name="crop_close">Tutup potong</string>
+    <string name="place_title">Posisi dan ukuran</string>
+    <string name="place_default">Bawaan</string>
+    <string name="place_custom">Diatur</string>
+    <string name="place_size">Ukuran %1$d%%</string>
+    <string name="place_hint">Geser untuk pindah, cubit untuk ubah ukuran</string>
+    <string name="place_close">Tutup pengaturan posisi</string>
 </resources>

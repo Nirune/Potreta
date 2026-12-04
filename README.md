@@ -19,6 +19,7 @@ An Android app that stamps the time, date, and address onto your photos. No ads,
 - 📝 **Stamp note**: a line of free text printed on every template.
 - 📤 **Share**: right after saving, share the photo, or the whole batch, or open it.
 - 🎨 **Eight templates**: Klasik, Liquid Glass, Pure Glass, Editorial, Classic Green, HUD, Minimal Corner, and VHS. One choice applies to both camera and gallery.
+- 📐 **Position and size**: from the template sheet, drag the stamp anywhere on the photo, pinch or use a slider to resize it (50% to 180%, limited so it stays inside the photo), or jump to one of nine spots. One choice applies to camera and gallery, and Reset returns to the template default.
 - 🪄 **Photo filters**: Original, Bright, Warm, Cool, Vintage, Faded, Black and White, and Dramatic. They show live in the camera, there is a hold-to-compare button, and the stamp is never filtered.
 - 🏷️ **Potreta watermark**: the app logo and name in the bottom right corner. Optional and off by default.
 - ⭐ **Favorite addresses**: save a manually typed address and reuse it with one tap, in both gallery and camera mode.
@@ -127,6 +128,7 @@ Aplikasi Android untuk menambahkan stempel waktu, tanggal, dan alamat ke foto. T
 - 📝 **Catatan stempel**: satu teks bebas yang tercetak di semua templat.
 - 📤 **Bagikan**: setelah menyimpan, bagikan foto (atau seluruh batch) atau buka hasilnya.
 - 🎨 **Delapan templat**: Klasik, Liquid Glass, Pure Glass, Editorial, Classic Green, HUD, Minimal Corner, dan VHS. Satu pilihan berlaku untuk kamera dan galeri.
+- 📐 **Posisi dan ukuran**: dari sheet templat, geser stempel ke mana saja di foto, cubit atau pakai slider untuk mengubah ukuran (50% sampai 180%, dibatasi agar tetap di dalam foto), atau lompat ke salah satu dari sembilan titik. Satu pilihan berlaku untuk kamera dan galeri, dan Atur ulang mengembalikan posisi bawaan templat.
 - 🪄 **Filter foto**: Asli, Cerah, Hangat, Sejuk, Vintage, Pudar, Hitam Putih, dan Dramatis. Hasilnya terlihat langsung di kamera, ada tombol "Tahan untuk bandingkan", dan stempel tidak ikut terkena filter.
 - 🏷️ **Watermark Potreta**: logo dan nama aplikasi di pojok kanan bawah. Opsional dan mati secara bawaan.
 - ⭐ **Alamat favorit**: simpan alamat yang diketik manual, lalu pakai lagi dengan satu ketukan, di Mode Galeri dan Kamera.

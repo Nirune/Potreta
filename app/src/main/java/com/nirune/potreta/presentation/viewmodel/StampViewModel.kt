@@ -18,6 +18,8 @@ import com.nirune.potreta.R
 import com.nirune.potreta.stamp.AddressResolver
 import com.nirune.potreta.stamp.AppSettings
 import com.nirune.potreta.stamp.BitmapLoader
+import com.nirune.potreta.stamp.CropRect
+import com.nirune.potreta.stamp.copyOf
 import com.nirune.potreta.stamp.LocationProvider
 import com.nirune.potreta.stamp.OverlayRenderer
 import com.nirune.potreta.stamp.PhotoFilter
@@ -100,6 +102,9 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
 
     private var overrides by mutableStateOf<Map<Uri, PhotoOverride>>(emptyMap())
 
+    /** Crop frame per photo; a photo without an entry is saved whole. */
+    private var crops by mutableStateOf<Map<Uri, CropRect>>(emptyMap())
+
     private var liveJob: Job? = null
 
     private var selected: List<Uri> = emptyList()
@@ -168,6 +173,18 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
+    /** Crop frame of the active photo. */
+    val activeCrop: CropRect get() = previewUri?.let { crops[it] } ?: CropRect.FULL
+
+    /** The active photo without crop, filter or stamp, for the crop editor. */
+    fun cropSource(): ImageBitmap? = previewBase?.asImageBitmap()
+
+    fun onCropChanged(value: CropRect) {
+        val uri = previewUri ?: return
+        crops = if (value.isFull) crops - uri else crops + (uri to value)
+        refreshPreview()
+    }
+
     fun onPicked(uris: List<Uri>) {
         if (uris.isEmpty()) return
         val context = getApplication<Application>()
@@ -177,6 +194,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         previewIndex = 0
         previewUri = uris.first()
         overrides = emptyMap()
+        crops = emptyMap()
         autoAddresses.clear()
         thumbnails.clear()
         thumbnailVersion++
@@ -234,6 +252,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         val wasActive = uri == previewUri
         val remaining = selected.toMutableList().also { it.removeAt(index) }
         overrides = overrides - uri
+        crops = crops - uri
         autoAddresses.remove(uri)
         thumbnails.remove(uri)
         thumbnailVersion++
@@ -266,6 +285,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         prepared = null
         thumbnails.clear()
         overrides = emptyMap()
+        crops = emptyMap()
         autoAddresses.clear()
         addressState = AddressUiState.OK
         thumbnailVersion++
@@ -460,11 +480,16 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
         val info = prepared
         if (base == null || info == null) return
         val stampTime = stampTimeFor(info, clockMillis, previewUri)
+        val crop = activeCrop
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             val image = withContext(Dispatchers.Default) {
                 runCatching {
-                    val copy = base.copy(Bitmap.Config.ARGB_8888, true)
+                    val copy = if (crop.isFull) {
+                        base.copy(Bitmap.Config.ARGB_8888, true)
+                    } else {
+                        crop.copyOf(base)
+                    }
                     drawStamp(copy, info, stampTime)
                     copy.asImageBitmap()
                 }.getOrNull()
@@ -506,7 +531,7 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                             StampTimeSource.MANUAL ->
                                 localizedContext.getString(R.string.gallery_source_manual)
                         }
-                        val bitmap = BitmapLoader.decodeFull(context, uri)
+                        val bitmap = decodeCropped(context, uri)
                         try {
                             filter.applyInPlace(bitmap)
                             OverlayRenderer.draw(
@@ -565,6 +590,16 @@ class StampViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+        }
+    }
+
+    private fun decodeCropped(context: Application, uri: Uri): Bitmap {
+        val full = BitmapLoader.decodeFull(context, uri)
+        val crop = crops[uri] ?: return full
+        return try {
+            crop.copyOf(full)
+        } finally {
+            full.recycle()
         }
     }
 

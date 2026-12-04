@@ -202,4 +202,12 @@
     <string name="settings_sound">Suara</string>
     <string name="settings_shutter_sound">Suara rana</string>
     <string name="settings_shutter_sound_sub">Berbunyi saat memotret; diam kalau HP mode senyap atau getar</string>
+    <string name="crop_title">Potong</string>
+    <string name="crop_none">Tidak ada</string>
+    <string name="crop_applied">Dipotong</string>
+    <string name="crop_apply">Terapkan</string>
+    <string name="crop_reset">Atur ulang</string>
+    <string name="crop_free">Bebas</string>
+    <string name="crop_original">Asli</string>
+    <string name="crop_close">Tutup potong</string>
 </resources>

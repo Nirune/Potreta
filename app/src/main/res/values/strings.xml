@@ -202,4 +202,12 @@
     <string name="settings_sound">Sound</string>
     <string name="settings_shutter_sound">Shutter sound</string>
     <string name="settings_shutter_sound_sub">Plays when a photo is taken; silent while the phone is on silent or vibrate</string>
+    <string name="crop_title">Crop</string>
+    <string name="crop_none">None</string>
+    <string name="crop_applied">Cropped</string>
+    <string name="crop_apply">Apply</string>
+    <string name="crop_reset">Reset</string>
+    <string name="crop_free">Free</string>
+    <string name="crop_original">Original</string>
+    <string name="crop_close">Close crop</string>
 </resources>

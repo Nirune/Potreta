@@ -110,6 +110,7 @@ fun StampScreen(
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     var showSaveSheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
+    var showCrop by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -177,6 +178,23 @@ fun StampScreen(
         viewModel.consumeSavedUri()
     }
 
+    if (showCrop) {
+        val source = remember(viewModel.previewUri) { viewModel.cropSource() }
+        if (source != null) {
+            CropScreen(
+                image = source,
+                initial = viewModel.activeCrop,
+                onConfirm = {
+                    viewModel.onCropChanged(it)
+                    showCrop = false
+                },
+                onDismiss = { showCrop = false }
+            )
+            return
+        }
+        showCrop = false
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -216,6 +234,7 @@ fun StampScreen(
                     onEditTemplate = { showTemplateSheet = true },
                     onEditFilter = { showFilterSheet = true },
                     onEditNote = { showNoteDialog = true },
+                    onEditCrop = { showCrop = true },
                     onSave = {
                         // A batch asks which photos to keep; a single photo saves straight away.
                         if (viewModel.selectedCount > 1) showSaveSheet = true else viewModel.save()
@@ -547,6 +566,7 @@ private fun ControlPanel(
     onEditTemplate: () -> Unit,
     onEditFilter: () -> Unit,
     onEditNote: () -> Unit,
+    onEditCrop: () -> Unit,
     onSave: () -> Unit
 ) {
     Column(
@@ -606,14 +626,29 @@ private fun ControlPanel(
                 enabled = !viewModel.isSaving
             )
         }
-        SettingsCard(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            label = stringResource(R.string.note_title),
-            value = AppSettings.note.ifEmpty { stringResource(R.string.note_none) },
-            onClick = onEditNote,
-            drawableRes = R.drawable.ic_note,
-            enabled = !viewModel.isSaving
-        )
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SettingsCard(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.note_title),
+                value = AppSettings.note.ifEmpty { stringResource(R.string.note_none) },
+                onClick = onEditNote,
+                drawableRes = R.drawable.ic_note,
+                enabled = !viewModel.isSaving
+            )
+            SettingsCard(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.crop_title),
+                value = stringResource(
+                    if (viewModel.activeCrop.isFull) R.string.crop_none else R.string.crop_applied
+                ),
+                onClick = onEditCrop,
+                drawableRes = R.drawable.ic_crop,
+                enabled = !viewModel.isSaving && viewModel.preview != null
+            )
+        }
 
         val addressNotFromPhoto = viewModel.showAddress &&
             viewModel.addressSourceMode != StampAddressSource.PHOTO
